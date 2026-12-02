@@ -1,0 +1,51 @@
+name: Publish to MCP Registry
+
+on:
+  push:
+    tags:
+      - "v*"
+  # For tags created before this workflow existed: run it from main and pass the version.
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version to publish, without the leading "v" (e.g. 2.11.1)
+        required: true
+
+permissions:
+  contents: read
+  id-token: write
+
+env:
+  MCP_PUBLISHER_VERSION: v1.8.21
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install mcp-publisher
+        run: |
+          set -euo pipefail
+          base="https://github.com/modelcontextprotocol/registry/releases/download/${MCP_PUBLISHER_VERSION}"
+          curl -fsSLO "${base}/mcp-publisher_linux_amd64.tar.gz"
+          curl -fsSLO "${base}/registry_${MCP_PUBLISHER_VERSION#v}_checksums.txt"
+          sha256sum --ignore-missing -c "registry_${MCP_PUBLISHER_VERSION#v}_checksums.txt"
+          tar xzf mcp-publisher_linux_amd64.tar.gz mcp-publisher
+
+      - name: Set version in server.json
+        env:
+          VERSION: ${{ inputs.version || github.ref_name }}
+        run: |
+          set -euo pipefail
+          jq --arg v "${VERSION#v}" '.version = $v' server.json > server.json.tmp
+          mv server.json.tmp server.json
+          jq -r .version server.json
+
+      - name: Publish
+        run: |
+          set -euo pipefail
+          ./mcp-publisher login github-oidc
+          ./mcp-publisher publish
