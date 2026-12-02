@@ -18,6 +18,7 @@ MCP Server for the Bitrise API, enabling app management, build operations, artif
 - **[Cursor](/docs/install-cursor.md)** - Installation guide for Cursor IDE, including one-click install from the [Cursor Marketplace](https://cursor.com/marketplace) (this repo doubles as the Cursor plugin via `.cursor-plugin/plugin.json` + `mcp.json`)
 - **[Windsurf](/docs/install-windsurf.md)** - Installation guide for Windsurf IDE
 - **[Gemini CLI](/docs/install-gemini-cli.md)** - Installation guide for Gemini CLI
+- **[OpenAI Codex](/docs/install-codex.md)** - Installation guide for OpenAI Codex (CLI, IDE extension, and desktop app)
 - **[AWS Kiro](/docs/install-kiro.md)** - Installation guide for AWS Kiro IDE
 
 ## Example prompts
