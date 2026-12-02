@@ -1,0 +1,255 @@
+---
+format_version: '23'
+default_step_lib_source: https://github.com/bitrise-io/bitrise-steplib.git
+project_type: other
+app:
+  envs:
+  - GITHUB_USERNAME: "$GITHUB_USERNAME"
+    opts:
+      description: Github username to use to commit to the gitops deployment repository.
+      required: true
+  - DEPLOY_TOKEN: "$DEPLOY_TOKEN"
+    opts:
+      description: Personal access token for Github to commit to the gitops deployment
+        repository.
+      required: true
+  - DEPLOYMENT_REPO_URL: "$DEPLOYMENT_REPO_URL"
+    opts:
+      description: HTTPS URL of the gitops deployment repository.
+      required: true
+  - GAR_PROJECT_PRODUCTION: "$GAR_PROJECT_PRODUCTION"
+    opts:
+      description: GCP project of the production container registry.
+      required: true
+  - GAR_SERVICE_ACCOUNT_PRODUCTION_B64: "$GAR_SERVICE_ACCOUNT_PRODUCTION_B64"
+    opts:
+      description: Base64 encoded credentials for pushing images to the production
+        container registry.
+      required: true
+  - GAR_PROJECT_STAGING: "$GAR_PROJECT_STAGING"
+    opts:
+      description: GCP project of the staging container registry.
+      required: true
+  - GAR_SERVICE_ACCOUNT_STAGING_B64: "$GAR_SERVICE_ACCOUNT_STAGING_B64"
+    opts:
+      description: Base64 encoded credentials for pushing images to the staging
+        container registry.
+      required: true
+  - GAR_HOST: us-central1-docker.pkg.dev
+  - GAR_REPOSITORY: ai
+workflows:
+  ci:
+    before_run:
+    - _setup
+    steps:
+    - script@1:
+        inputs:
+        - content: |-
+            #!/usr/bin/env bash
+            # fail if any commands fails
+            set -e
+            # make pipelines' return status equal the last command to exit with a non-zero status, or zero if all commands exit successfully
+            set -o pipefail
+            # debug log
+            set -x
+
+            make lint
+        title: Lint
+    - script@1:
+        title: Unit test
+        inputs:
+        - content: |-
+            #!/usr/bin/env bash
+            set -exo pipefail
+
+            go test -v ./...
+    triggers:
+      pull_request:
+      - source_branch: "*"
+  deploy-all:
+    before_run:
+    - _setup
+    steps:
+    - bundle::dockerhub_login: {}
+    - bundle::set_release_version: {}
+    after_run:
+    - _build_images
+    - _push_staging
+    - _deploy_staging
+    - _push_production
+    - _deploy_production
+    triggers:
+      tag:
+      - name: v*
+  deploy-staging:
+    before_run:
+    - _setup
+    steps:
+    - bundle::dockerhub_login: {}
+    - bundle::set_release_version: {}
+    after_run:
+    - _build_images
+    - _push_staging
+    - _deploy_staging
+    triggers:
+      push:
+      - branch: main
+  _setup:
+    steps:
+    - git-clone@8: {}
+  _build_images:
+    steps:
+    - script:
+        title: Build Docker Image
+        inputs:
+        - content: |-
+            #!/bin/bash
+            set -euxo pipefail
+            docker build --tag ${GAR_HOST}/${GAR_PROJECT_STAGING}/${GAR_REPOSITORY}/bitrise-mcp:${RELEASE_TAG} --tag ${GAR_HOST}/${GAR_PROJECT_PRODUCTION}/${GAR_REPOSITORY}/bitrise-mcp:${RELEASE_TAG} --build-arg VERSION=${RELEASE_TAG} .
+  _push_staging:
+    envs:
+    - GAR_SERVICE_ACCOUNT_B64: "$GAR_SERVICE_ACCOUNT_STAGING_B64"
+    - GAR_PROJECT: "$GAR_PROJECT_STAGING"
+    after_run:
+    - _push_to_gar
+  _push_production:
+    envs:
+    - GAR_SERVICE_ACCOUNT_B64: "$GAR_SERVICE_ACCOUNT_PRODUCTION_B64"
+    - GAR_PROJECT: "$GAR_PROJECT_PRODUCTION"
+    after_run:
+    - _push_to_gar
+  _push_to_gar:
+    envs:
+    - GAR_SERVICE_ACCOUNT_B64: "$GAR_SERVICE_ACCOUNT_B64"
+    - GAR_PROJECT: "$GAR_PROJECT"
+    steps:
+    - bundle::authenticate_to_gar: {}
+    - script:
+        title: Tag and push Docker image to staging
+        inputs:
+        - content: |-
+            #!/bin/bash
+            set -euxo pipefail
+            docker push ${GAR_HOST}/${GAR_PROJECT}/${GAR_REPOSITORY}/bitrise-mcp:${RELEASE_TAG}
+  _deploy_staging:
+    envs:
+    - GAR_PROJECT: "$GAR_PROJECT_STAGING"
+    - DEPLOY_BRANCH: staging
+    - SHOULD_CREATE_PULL_REQUEST: false
+    after_run:
+    - _gitops_deploy
+  _deploy_production:
+    envs:
+    - GAR_PROJECT: "$GAR_PROJECT_PRODUCTION"
+    - DEPLOY_BRANCH: production
+    - SHOULD_CREATE_PULL_REQUEST: false
+    after_run:
+    - _gitops_deploy
+  _gitops_deploy:
+    envs:
+    - GAR_PROJECT: "$GAR_PROJECT"
+    - DEPLOY_BRANCH: "$DEPLOY_BRANCH"
+    - SHOULD_CREATE_PULL_REQUEST: "$SHOULD_CREATE_PULL_REQUEST"
+    steps:
+    - bundle::create_deploy_template: {}
+    - update-gitops-repository@2:
+        title: Update staging deployment configuration of bitrise-mcp
+        inputs:
+        - templates_folder_path: deployments/helm
+        - deploy_repository_url: "$DEPLOYMENT_REPO_URL"
+        - deploy_user: "${GITHUB_USERNAME}"
+        - deploy_branch: "$DEPLOY_BRANCH"
+        - deploy_path: bitrise-mcp
+        - pull_request: "$SHOULD_CREATE_PULL_REQUEST"
+        - pull_request_title: bitrise-mcp - ${BITRISE_GIT_MESSAGE}
+        - pull_request_body: "${BITRISE_BUILD_URL}"
+        - commit_message: "$BITRISE_GIT_MESSAGE"
+        - values: |
+            repository: ${GAR_HOST}/${GAR_PROJECT}/${GAR_REPOSITORY}/bitrise-mcp
+            tag: ${RELEASE_TAG}
+meta:
+  bitrise.io:
+    stack: linux-docker-android-22.04
+    machine_type_id: g2.linux.medium
+step_bundles:
+  dockerhub_login:
+    title: DockerHub Login
+    steps:
+    - script@1:
+        inputs:
+        - content: |-
+            #!/usr/bin/env bash
+            set -eo pipefail
+
+            echo ${DOCKER_SHARED_PASSWORD} | docker login --username bitrisedev --password-stdin
+        title: DockerHub Login
+  set_release_version:
+    title: Set Release Tag
+    steps:
+    - script@1:
+        inputs:
+        - content: |-
+            #!/usr/bin/env bash
+            # fail if any commands fails
+            set -e
+            # make pipelines' return status equal the last command to exit with a non-zero status, or zero if all commands exit successfully
+            set -o pipefail
+            # debug log
+            set -x
+
+            if [ -n "${BITRISE_GIT_TAG-}" ]; then
+                RELEASE_TAG=$BITRISE_GIT_TAG
+            elif [ -n "${BITRISE_GIT_COMMIT-}" ]; then
+                RELEASE_TAG=$BITRISE_GIT_COMMIT
+            else
+                RELEASE_TAG=$BITRISE_BUILD_NUMBER # If this is a manual build with no git info
+            fi
+            envman add --key RELEASE_TAG --value ${RELEASE_TAG}
+
+            if [ -z "${BITRISE_GIT_MESSAGE-}" ]; then
+                envman add --key BITRISE_GIT_MESSAGE --value "Deploying image $RELEASE_TAG"
+            fi
+        title: Set Release Tag
+  authenticate_to_gar:
+    title: Authenticate to GAR
+    steps:
+    - script@1:
+        inputs:
+        - content: |-
+            #!/usr/bin/env bash
+            set -eo pipefail
+
+            KEY_FILE_PATH=$(mktemp -d)/keyfile.json
+            echo "${GAR_SERVICE_ACCOUNT_B64}" | base64 --decode > ${KEY_FILE_PATH}
+            gcloud auth activate-service-account --key-file=${KEY_FILE_PATH}
+            gcloud auth configure-docker ${GAR_HOST}
+        title: Authenticate to GAR
+  create_deploy_template:
+    title: Create deploy template if doesn't exists
+    steps:
+    - script@1:
+        inputs:
+        - content: |-
+            #!/usr/bin/env bash
+            # fail if any commands fails
+            set -e
+            # make pipelines' return status equal the last command to exit with a non-zero status, or zero if all commands exit successfully
+            set -o pipefail
+            # debug log
+            set -x
+
+            mkdir -p deployments/helm
+
+            # Check if values.ci.yaml exists, if not create it
+            if [ ! -f deployments/helm/values.ci.yaml ]; then
+                cat > deployments/helm/values.ci.yaml <<'EOF'
+            ---
+            global:
+              image:
+                name: "{{ .repository }}:{{ .tag }}"
+            EOF
+                echo "Created deployments/helm/values.ci.yaml"
+            else
+                echo "deployments/helm/values.ci.yaml already exists, skipping overwrite..."
+            fi
+        title: Create deployments/helm folder + template if doesn't exists
