@@ -21,8 +21,7 @@ var ListDeployments = bitrise.Tool{
 			mcp.Description("Search deployments by name. The filter is case-sensitive."),
 		),
 		mcp.WithNumber("items_per_page",
-			mcp.Description("Maximum number of deployments returned per page. Default value is 10."),
-			mcp.DefaultNumber(10),
+			mcp.Description("Maximum number of deployments returned per page. If omitted, all deployments are returned."),
 		),
 		mcp.WithNumber("page",
 			mcp.Description("Page number to return from the paginated result set. Default value is 1."),
@@ -46,7 +45,9 @@ var ListDeployments = bitrise.Tool{
 		if v := request.GetString("search", ""); v != "" {
 			params["search"] = v
 		}
-		params["items_per_page"] = strconv.Itoa(request.GetInt("items_per_page", 10))
+		if v := request.GetInt("items_per_page", 0); v != 0 {
+			params["items_per_page"] = strconv.Itoa(v)
+		}
 		if v := request.GetInt("page", 1); v != 1 {
 			params["page"] = strconv.Itoa(v)
 		}
