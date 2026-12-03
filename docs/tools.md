@@ -581,7 +581,7 @@ Every tool carries the MCP behavioral annotations (`readOnlyHint`, `destructiveH
    - Arguments:
      - `app_id`: Identifier of the Bitrise app.
      - `search`: (Optional) Search deployments by name. The filter is case-sensitive.
-     - `items_per_page`: (Optional) Maximum number of deployments per page (default: 10).
+     - `items_per_page`: (Optional) Maximum number of deployments per page. If omitted, all deployments are returned.
      - `page`: (Optional) Page number to return (default: 1).
 
 69. `codepush_get_deployment`
