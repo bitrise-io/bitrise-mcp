@@ -46,9 +46,7 @@ var ListDeployments = bitrise.Tool{
 		if v := request.GetString("search", ""); v != "" {
 			params["search"] = v
 		}
-		if v := request.GetInt("items_per_page", 10); v != 10 {
-			params["items_per_page"] = strconv.Itoa(v)
-		}
+		params["items_per_page"] = strconv.Itoa(request.GetInt("items_per_page", 10))
 		if v := request.GetInt("page", 1); v != 1 {
 			params["page"] = strconv.Itoa(v)
 		}
