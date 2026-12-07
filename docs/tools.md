@@ -209,9 +209,22 @@ Every tool carries the MCP behavioral annotations (`readOnlyHint`, `destructiveH
       - `suite` (optional): Keep only test cases under the test suite with this exact name
       - `class_name` (optional): Keep only test cases with this exact class name
       - `flaky` (optional): Keep only flaky (true) or non-flaky (false) test cases
-      - `sort_by` (optional): Sort test cases within each suite by `duration`, `name` or `status`
+      - `sort_by` (optional): Sort test cases within each suite, and the suites at each level by their first matching test case, by `duration`, `name` (class name and test name, ignoring case) or `status`
       - `sort_order` (optional): `asc` (default) or `desc`
-      - `limit` (optional): Maximum number of test cases to return, 1-1000
+      - `limit` (optional): Maximum number of test cases to return, 1-1000: the first ones across all suites in `sort_by` order
+
+21. `list_build_test_cases`
+    - List the test cases of a finished build as one flat list, sorted and limited across all test suites, for questions like the slowest tests of a build or every flaky test. Each test case carries the path of test suites it is nested in, and the `test_suites` and `test_case_identifier` that quarantining it takes. Requires a plan that includes test reports.
+    - Arguments:
+      - `app_slug`: Identifier of the Bitrise app
+      - `build_slug`: Identifier of the build
+      - `status` (optional): Keep only test cases with these statuses (`passed`, `failed`, `skipped`, `error`)
+      - `suite` (optional): Keep only test cases under the test suite with this exact name
+      - `class_name` (optional): Keep only test cases with this exact class name
+      - `flaky` (optional): Keep only flaky (true) or non-flaky (false) test cases
+      - `sort_by` (optional): Sort test cases by `duration`, `name` (class name and test name, ignoring case) or `status`
+      - `sort_order` (optional): `asc` (default) or `desc`
+      - `limit` (optional): Maximum number of test cases to return, 1-1000: the first ones in `sort_by` order
 
 ### Artifacts
 
@@ -1068,6 +1081,7 @@ The Bitrise MCP server organizes tools into toolsets that can be enabled or disa
 | list_build_workflows | | ✅ | | | | | | | | ✅ | | | | | | | |
 | get_build_steps | | ✅ | | | | | | | | ✅ | | | | | | | |
 | get_build_test_results | | ✅ | | | | | | | | ✅ | | | | | | | |
+| list_build_test_cases | | ✅ | | | | | | | | ✅ | | | | | | | |
 | list_artifacts | | | | | ✅ | | | | | ✅ | | | | | | | |
 | get_artifact | | | | | ✅ | | | | | ✅ | | | | | | | |
 | delete_artifact | | | | | ✅ | | | | | | | | | | | | |

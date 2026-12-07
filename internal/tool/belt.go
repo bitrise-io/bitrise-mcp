@@ -50,6 +50,7 @@ func NewBelt() *Belt {
 		builds.Get,
 		builds.GetSteps,
 		builds.GetTestResults,
+		builds.ListTestCases,
 		builds.Abort,
 		builds.GetBuildLog,
 		builds.GetBuildBitriseYML,
