@@ -36,7 +36,7 @@ var GetTestResults = bitrise.Tool{
 			mcp.Description("Keep only test cases that are (true) or are not (false) flaky in this build, meaning their retries ended with different statuses"),
 		),
 		mcp.WithString("sort_by",
-			mcp.Description("Sort the test cases within each test suite. Ascending status lists error, failed, skipped, then passed."),
+			mcp.Description("Sort the test cases within each test suite, and the test suites at each level by the first test case they contain after filtering. name sorts on the class name and the test name, ignoring case. Ascending status lists error, failed, skipped, then passed. Ties keep the order of the test report."),
 			mcp.Enum("duration", "name", "status"),
 		),
 		mcp.WithString("sort_order",
@@ -44,7 +44,7 @@ var GetTestResults = bitrise.Tool{
 			mcp.Enum("asc", "desc"),
 		),
 		mcp.WithNumber("limit",
-			mcp.Description("Maximum number of test cases to return, counted in response order across all test suites"),
+			mcp.Description("Maximum number of test cases to return: the first ones across all test suites in sort_by order, or in test report order without sort_by"),
 			mcp.Min(1),
 			mcp.Max(1000),
 		),
@@ -64,31 +64,34 @@ var GetTestResults = bitrise.Tool{
 			return mcp.NewToolResultError(err.Error()), nil
 		}
 
-		params := map[string]any{}
-		if v := request.GetStringSlice("status", nil); len(v) > 0 {
-			params["status"] = v
-		}
-		for _, key := range []string{"suite", "class_name", "sort_by", "sort_order"} {
-			if v := request.GetString(key, ""); v != "" {
-				params[key] = v
-			}
-		}
-		if _, ok := request.GetArguments()["flaky"]; ok {
-			params["flaky"] = strconv.FormatBool(request.GetBool("flaky", false))
-		}
-		if _, ok := request.GetArguments()["limit"]; ok {
-			params["limit"] = strconv.Itoa(request.GetInt("limit", 0))
-		}
-
 		res, err := bitrise.CallAPI(ctx, bitrise.CallAPIParams{
 			Method:  http.MethodGet,
 			BaseURL: bitrise.APIBaseURL,
 			Path:    fmt.Sprintf("/apps/%s/builds/%s/test-results", appSlug, buildSlug),
-			Params:  params,
+			Params:  testResultsParams(request),
 		})
 		if err != nil {
 			return mcp.NewToolResultErrorFromErr("call api", err), nil
 		}
 		return mcp.NewToolResultText(res), nil
 	},
+}
+
+func testResultsParams(request mcp.CallToolRequest) map[string]any {
+	params := map[string]any{}
+	if v := request.GetStringSlice("status", nil); len(v) > 0 {
+		params["status"] = v
+	}
+	for _, key := range []string{"suite", "class_name", "sort_by", "sort_order"} {
+		if v := request.GetString(key, ""); v != "" {
+			params[key] = v
+		}
+	}
+	if _, ok := request.GetArguments()["flaky"]; ok {
+		params["flaky"] = strconv.FormatBool(request.GetBool("flaky", false))
+	}
+	if _, ok := request.GetArguments()["limit"]; ok {
+		params["limit"] = strconv.Itoa(request.GetInt("limit", 0))
+	}
+	return params
 }

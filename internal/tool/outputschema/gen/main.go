@@ -110,6 +110,7 @@ var mappings = []mapping{
 	{Tool: "get_build_bitrise_yml", Spec: "ci", Method: "get", Path: "/apps/{app-slug}/builds/{build-slug}/bitrise.yml"},
 	{Tool: "get_build_test_results", Spec: "ci", Method: "get", Path: "/apps/{app-slug}/builds/{build-slug}/test-results",
 		Note: "With any filter or limit, test suites without matching test cases are dropped; the suite counts still cover every case."},
+	{Tool: "list_build_test_cases", Spec: "ci", Method: "get", Path: "/apps/{app-slug}/builds/{build-slug}/test-cases"},
 	{Tool: "list_build_workflows", Spec: "ci", Method: "get", Path: "/apps/{app-slug}/build-workflows"},
 	{Tool: "list_artifacts", Spec: "ci", Method: "get", Path: "/apps/{app-slug}/builds/{build-slug}/artifacts"},
 	{Tool: "get_artifact", Spec: "ci", Method: "get", Path: "/apps/{app-slug}/builds/{build-slug}/artifacts/{artifact-slug}"},
