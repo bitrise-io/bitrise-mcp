@@ -83,6 +83,7 @@ Available toolsets:
 - `cache-items` - Cache management
 - `release-management` - Release and distribution
 - `group-roles` - Role management
+- `ci-tests` - Test results and test quarantine
 - `account` - User account operations
 - `read-only` - Read-only operations
 

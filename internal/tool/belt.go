@@ -43,6 +43,11 @@ func NewBelt() *Belt {
 		apps.ListBranches,
 		apps.RegisterSSHKey,
 		apps.RegisterWebhook,
+		apps.ListQuarantinedTests,
+		apps.GetQuarantinedTest,
+		apps.QuarantineTest,
+		apps.UpdateQuarantinedTest,
+		apps.RemoveQuarantinedTest,
 
 		// Builds
 		builds.Trigger,

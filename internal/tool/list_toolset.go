@@ -29,8 +29,8 @@ const howToEnableToolsets = "Tools of a disabled toolset are unavailable until t
 var toolsetDescriptions = map[string]string{
 	"account":                               "The authenticated user's account.",
 	"user":                                  "Older name of account, kept for existing configurations.",
-	"apps":                                  "Bitrise apps: register and configure them, read and update bitrise.yml, branches, SSH keys and webhooks.",
-	"builds":                                "Builds: trigger, list and inspect them, abort them, and read their logs, steps and test results.",
+	"apps":                                  "Bitrise apps: register and configure them, read and update bitrise.yml, branches, SSH keys and webhooks, and manage quarantined tests.",
+	"builds":                                "Builds: trigger, list and inspect them, abort them, and read their logs, steps, test results and test cases.",
 	"artifacts":                             "Build artifacts.",
 	"pipelines":                             "Pipelines: list and inspect them, abort and rebuild them.",
 	"workspaces":                            "Workspaces, their members and groups.",
@@ -39,6 +39,7 @@ var toolsetDescriptions = map[string]string{
 	"cache-items":                           "Build cache items.",
 	"configuration":                         "bitrise.yml validation, Step search and Step inputs, available stacks.",
 	"insights":                              "Build and test metrics from Bitrise Insights.",
+	"ci-tests":                              "Test results and test cases of builds, and the tests quarantined on an app.",
 	"read-only":                             "Every tool that only reads data, across all toolsets except release-management-store-releases.",
 	"release-management":                    "Every Release Management tool except store releases, which are in release-management-store-releases.",
 	"release-management-app":                "Release Management connected apps and installable artifacts.",

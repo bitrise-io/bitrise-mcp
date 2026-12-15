@@ -1,0 +1,128 @@
+{
+  "description": "Response of GET /apps/{app-slug}/quarantined-tests (Bitrise API, HTTP 200).",
+  "properties": {
+    "quarantined_tests": {
+      "items": {
+        "properties": {
+          "class_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "comment": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "filters": {
+            "properties": {
+              "branches": {
+                "items": {
+                  "type": "string"
+                },
+                "type": [
+                  "array",
+                  "null"
+                ]
+              },
+              "targets": {
+                "items": {
+                  "type": "string"
+                },
+                "type": [
+                  "array",
+                  "null"
+                ]
+              }
+            },
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "quarantined_at": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "quarantined_by": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "quarantined_from": {
+            "properties": {
+              "number": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "slug": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "source": {
+                "enum": [
+                  "api",
+                  "build",
+                  "insights",
+                  "pipeline",
+                  null
+                ],
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "test_case_identifier": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "test_case_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "test_suite_name": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    }
+  },
+  "type": "object"
+}
