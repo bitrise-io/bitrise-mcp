@@ -11,7 +11,7 @@ import (
 )
 
 var GetTestResults = bitrise.Tool{
-	APIGroups: []string{"builds", "read-only"},
+	APIGroups: []string{"builds", "ci-tests", "read-only"},
 	Definition: mcp.NewTool("get_build_test_results",
 		mcp.WithDescription("Get the test results of a finished build of a given app: test suites and test cases with their status, duration and failure message. Requires a plan that includes test reports. Filters are applied on the server; with any filter or limit, test suites without matching test cases are left out, while suite counts still cover every test case."),
 		mcp.WithString("app_slug",

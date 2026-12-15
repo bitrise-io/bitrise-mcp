@@ -68,7 +68,7 @@ type config struct {
 
 // defaultToolsets are the toolsets enabled when neither the request nor the
 // configuration names any.
-const defaultToolsets = "apps,builds,workspaces,outgoing-webhooks,artifacts,group-roles,cache-items,pipelines,account,user,read-only,release-management,release-management-app,release-management-build-distribution,release-management-code-push,configuration,insights"
+const defaultToolsets = "apps,builds,workspaces,outgoing-webhooks,artifacts,group-roles,cache-items,pipelines,account,user,read-only,release-management,release-management-app,release-management-build-distribution,release-management-code-push,configuration,insights,ci-tests"
 
 // toolsets returns the configured toolset list: ENABLED_TOOLSET, then the
 // earlier ENABLED_API_GROUPS, then defaultToolsets.

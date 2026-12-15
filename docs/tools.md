@@ -2,7 +2,7 @@
 
 You can limit the number of tools exposed to the MCP client. This is useful if you want to optimize token usage or your MCP client has a limit on the number of tools.
 
-Tools are grouped into toolsets, and you can pass the toolsets you want to expose. Possible values: `apps, builds, workspaces, outgoing-webhooks, artifacts, group-roles, cache-items, pipelines, account, read-only, release-management, configuration, release-management-app, release-management-build-distribution, release-management-code-push, release-management-store-releases, insights`, or `all` for every toolset.
+Tools are grouped into toolsets, and you can pass the toolsets you want to expose. Possible values: `apps, builds, workspaces, outgoing-webhooks, artifacts, group-roles, cache-items, pipelines, account, read-only, release-management, configuration, release-management-app, release-management-build-distribution, release-management-code-push, release-management-store-releases, insights, ci-tests`, or `all` for every toolset.
 
 `user` is also accepted and enables the same tool as `account` (`me`). It is the name that tool was tagged with before, kept so existing configurations keep working; use `account` in new ones.
 
@@ -16,6 +16,8 @@ The `release-management` toolset enables every Release Management tool except st
 - `release-management-build-distribution`: build distribution versions and test builds, tester groups and testers
 - `release-management-code-push`: CodePush deployments and updates
 
+The `ci-tests` toolset collects the tools for a build's test results and for test quarantine. The test result tools are also in `builds`, and the quarantined test tools in `apps`. Enable `ci-tests` on its own to get these tools without the rest of `apps` and `builds`.
+
 The store release tools are in `release-management-store-releases` only: app versions and their way to the stores, from release candidate and beta testing through approvals and store review to the rollout, and the release presets new app versions start from. Neither `release-management`, `read-only` nor the default toolset includes them, so enable `release-management-store-releases` or `all` to use them.
 
 By default, every toolset except `release-management-store-releases` is enabled. The default toolset is not a stable contract: we may remove tools from it without a major version bump, so if you rely on specific tools, name their toolsets. To choose them, pass a comma-separated list of toolset names, or `all`:
@@ -27,12 +29,12 @@ The earlier names, the `x-bitrise-enabled-api-groups` header and the `ENABLED_AP
 
 `all` suits Claude, which loads tools dynamically, so a large toolset doesn't fill its context. It doesn't suit GitHub Copilot, which has no dynamic tool loading; VS Code allows 128 tools per chat request, its built-in tools included.
 
-Some MCP clients cap the number of tools. VS Code allows 128 per chat request, its built-in tools included, and Windsurf allows 100 across all MCP servers. The default toolset exposes 88 tools and `all` exposes 136, so on those clients, especially next to other MCP servers, enable a smaller set. These combinations stay under 100 tools (the counts include `list_toolset`):
+Some MCP clients cap the number of tools. VS Code allows 128 per chat request, its built-in tools included, and Windsurf allows 100 across all MCP servers. The default toolset exposes 94 tools and `all` exposes 142, so on those clients, especially next to other MCP servers, enable a smaller set. These combinations stay under 100 tools (the counts include `list_toolset`):
 
 | Use case | `toolset` value | Tools |
 |---|---|---|
-| CI | `apps,builds,workspaces,outgoing-webhooks,artifacts,group-roles,cache-items,pipelines,account,configuration,insights` | 56 |
-| CI and CodePush | `apps,builds,workspaces,outgoing-webhooks,artifacts,group-roles,cache-items,pipelines,account,configuration,insights,release-management-code-push` | 70 |
+| CI | `apps,builds,workspaces,outgoing-webhooks,artifacts,group-roles,cache-items,pipelines,account,configuration,insights` | 62 |
+| CI and CodePush | `apps,builds,workspaces,outgoing-webhooks,artifacts,group-roles,cache-items,pipelines,account,configuration,insights,release-management-code-push` | 76 |
 | Release Management without store releases | `release-management` | 33 |
 | Release Management | `release-management,release-management-store-releases` | 81 |
 | Store releases | `release-management-store-releases` | 49 |
@@ -134,6 +136,51 @@ Every tool carries the MCP behavioral annotations (`readOnlyHint`, `destructiveH
     - Arguments:
       - `app_slug`: Identifier of the Bitrise app
 
+### Quarantined Tests
+
+Tests quarantined on an app are excluded from the test runs of the builds the quarantine applies to, so a flaky test does not fail them. These tools are in the `apps` and `ci-tests` toolsets. Changing quarantined tests requires permission to run builds on the app and a plan that includes test quarantine.
+
+1. `list_quarantined_tests`
+   - List the tests quarantined on an app, oldest first, with the branches and Workflows or Pipelines each is limited to
+   - Arguments:
+     - `app_slug`: Identifier of the Bitrise app
+
+2. `get_quarantined_test`
+   - Get a quarantined test: the test case it matches, its scope, the comment, and who quarantined it, when and from where
+   - Arguments:
+     - `app_slug`: Identifier of the Bitrise app
+     - `quarantined_test_id`: ID of the quarantined test
+
+3. `quarantine_test`
+   - Quarantine a test. A quarantine matches a test case by its exact test suites, name and class name, or by its identifier when the test report gives one; take these from `list_build_test_cases`. It applies to every branch and every Workflow and Pipeline unless `branches` or `targets` narrow it. If the test is already quarantined, the error contains the existing quarantine.
+   - Arguments:
+     - `app_slug`: Identifier of the Bitrise app
+     - `test_case_name`: Name of the test case
+     - `test_suites`: Names of the test suites the test case belongs to, outermost first (the `test_suites` of `list_build_test_cases`, not `suite_path`)
+     - `class_name` (optional): Class name of the test case
+     - `test_case_identifier` (optional): Identifier of the test case, if the test report gives one
+     - `build_slug` (optional): A build the test ran in, recorded as where it was quarantined from
+     - `comment` (optional): Why the test is quarantined
+     - `branches` (optional): Quarantine the test only on these branches; `*` is a wildcard
+     - `targets` (optional): Quarantine the test only in these Workflows or Pipelines; `*` is a wildcard
+
+4. `update_quarantined_test`
+   - Change the comment or scope of a quarantined test. Only what you pass changes: `branches` replaces the branches but keeps the targets and the comment.
+   - Arguments:
+     - `app_slug`: Identifier of the Bitrise app
+     - `quarantined_test_id`: ID of the quarantined test
+     - `comment` (optional): Why the test is quarantined; an empty value removes the comment
+     - `branches` (optional): Quarantine the test only on these branches, replacing the current ones
+     - `targets` (optional): Quarantine the test only in these Workflows or Pipelines, replacing the current ones
+     - `all_branches` (optional): Quarantine the test on every branch; cannot be combined with `branches`
+     - `all_targets` (optional): Quarantine the test in every Workflow and Pipeline; cannot be combined with `targets`
+
+5. `remove_quarantined_test`
+   - Remove a test from quarantine, so it is included in test runs again
+   - Arguments:
+     - `app_slug`: Identifier of the Bitrise app
+     - `quarantined_test_id`: ID of the quarantined test
+
 ### Builds
 
 12. `list_builds`
@@ -214,7 +261,7 @@ Every tool carries the MCP behavioral annotations (`readOnlyHint`, `destructiveH
       - `limit` (optional): Maximum number of test cases to return, 1-1000: the first ones across all suites in `sort_by` order
 
 21. `list_build_test_cases`
-    - List the test cases of a finished build as one flat list, sorted and limited across all test suites, for questions like the slowest tests of a build or every flaky test. Each test case carries the path of test suites it is nested in, and the `test_suites` and `test_case_identifier` that quarantining it takes. Requires a plan that includes test reports.
+    - List the test cases of a finished build as one flat list, sorted and limited across all test suites, for questions like the slowest tests of a build or every flaky test. Each test case carries the path of test suites it is nested in, and the `test_suites` and `test_case_identifier` that `quarantine_test` takes. Requires a plan that includes test reports.
     - Arguments:
       - `app_slug`: Identifier of the Bitrise app
       - `build_slug`: Identifier of the build
@@ -1059,141 +1106,146 @@ Common arguments of every Insights tool:
 
 The Bitrise MCP server organizes tools into toolsets that can be enabled or disabled (see [Advanced configuration](#advanced-configuration)). The table below shows which toolsets each tool belongs to (`me` also belongs to `user`, the older name of `account`):
 
-| Tool | apps | builds | workspaces | outgoing-webhooks | artifacts | group-roles | cache-items | pipelines | account | read-only | release-management | configuration | release-management-app | release-management-build-distribution | release-management-code-push | release-management-store-releases | insights |
-|------|------|--------|------------|-------------------|-----------|-------------|-------------|-----------|---------|-----------|--------------------|---------------|------------------------|---------------------------------------|------------------------------|-----------------------------------|----------|
-| list_apps | ✅ | | | | | | | | | ✅ | | | | | | | |
-| register_app | ✅ | | | | | | | | | | | | | | | | |
-| finish_bitrise_app | ✅ | | | | | | | | | | | | | | | | |
-| get_app | ✅ | | | | | | | | | ✅ | | | | | | | |
-| delete_app | ✅ | | | | | | | | | | | | | | | | |
-| update_app | ✅ | | | | | | | | | | | | | | | | |
-| get_bitrise_yml | ✅ | | | | | | | | | ✅ | | | | | | | |
-| update_bitrise_yml | ✅ | | | | | | | | | | | | | | | | |
-| list_branches | ✅ | | | | | | | | | ✅ | | | | | | | |
-| register_ssh_key | ✅ | | | | | | | | | | | | | | | | |
-| register_webhook | ✅ | | | | | | | | | | | | | | | | |
-| list_builds | | ✅ | | | | | | | | ✅ | | | | | | | |
-| trigger_bitrise_build | | ✅ | | | | | | | | | | | | | | | |
-| get_build | | ✅ | | | | | | | | ✅ | | | | | | | |
-| abort_build | | ✅ | | | | | | | | | | | | | | | |
-| get_build_log | | ✅ | | | | | | | | ✅ | | | | | | | |
-| get_build_bitrise_yml | | ✅ | | | | | | | | ✅ | | | | | | | |
-| list_build_workflows | | ✅ | | | | | | | | ✅ | | | | | | | |
-| get_build_steps | | ✅ | | | | | | | | ✅ | | | | | | | |
-| get_build_test_results | | ✅ | | | | | | | | ✅ | | | | | | | |
-| list_build_test_cases | | ✅ | | | | | | | | ✅ | | | | | | | |
-| list_artifacts | | | | | ✅ | | | | | ✅ | | | | | | | |
-| get_artifact | | | | | ✅ | | | | | ✅ | | | | | | | |
-| delete_artifact | | | | | ✅ | | | | | | | | | | | | |
-| update_artifact | | | | | ✅ | | | | | | | | | | | | |
-| list_outgoing_webhooks | | | | ✅ | | | | | | ✅ | | | | | | | |
-| delete_outgoing_webhook | | | | ✅ | | | | | | | | | | | | | |
-| update_outgoing_webhook | | | | ✅ | | | | | | | | | | | | | |
-| create_outgoing_webhook | | | | ✅ | | | | | | | | | | | | | |
-| list_cache_items | | | | | | | ✅ | | | ✅ | | | | | | | |
-| delete_all_cache_items | | | | | | | ✅ | | | | | | | | | | |
-| delete_cache_item | | | | | | | ✅ | | | | | | | | | | |
-| get_cache_item_download_url | | | | | | | ✅ | | | ✅ | | | | | | | |
-| list_pipelines | | | | | | | | ✅ | | ✅ | | | | | | | |
-| get_pipeline | | | | | | | | ✅ | | ✅ | | | | | | | |
-| abort_pipeline | | | | | | | | ✅ | | | | | | | | | |
-| rebuild_pipeline | | | | | | | | ✅ | | | | | | | | | |
-| list_group_roles | | | | | | ✅ | | | | ✅ | | | | | | | |
-| replace_group_roles | | | | | | ✅ | | | | | | | | | | | |
-| list_workspaces | | | ✅ | | | | | | | ✅ | | | | | | | |
-| get_workspace | | | ✅ | | | | | | | ✅ | | | | | | | |
-| get_workspace_groups | | | ✅ | | | | | | | ✅ | | | | | | | |
-| create_workspace_group | | | ✅ | | | | | | | | | | | | | | |
-| get_workspace_members | | | ✅ | | | | | | | ✅ | | | | | | | |
-| invite_member_to_workspace | | | ✅ | | | | | | | | | | | | | | |
-| add_member_to_group | | | ✅ | | | | | | | | | | | | | | |
-| me | | | | | | | | | ✅ | ✅ | | | | | | | |
-| create_connected_app | | | | | | | | | | | ✅ | | ✅ | | | | |
-| list_connected_apps | | | | | | | | | | ✅ | ✅ | | ✅ | | | | |
-| get_connected_app | | | | | | | | | | ✅ | ✅ | | ✅ | | | | |
-| update_connected_app | | | | | | | | | | | ✅ | | ✅ | | | | |
-| list_installable_artifacts | | | | | | | | | | ✅ | ✅ | | ✅ | | | | |
-| generate_installable_artifact_upload_url | | | | | | | | | | | ✅ | | ✅ | | | | |
-| get_installable_artifact_upload_and_proc_status | | | | | | | | | | ✅ | ✅ | | ✅ | | | | |
-| set_installable_artifact_public_install_page | | | | | | | | | | | ✅ | | ✅ | | | | |
-| list_build_distribution_versions | | | | | | | | | | ✅ | ✅ | | | ✅ | | | |
-| list_build_distribution_version_test_builds | | | | | | | | | | ✅ | ✅ | | | ✅ | | | |
-| create_tester_group | | | | | | | | | | | ✅ | | | ✅ | | | |
-| notify_tester_group | | | | | | | | | | | ✅ | | | ✅ | | | |
-| add_testers_to_tester_group | | | | | | | | | | | ✅ | | | ✅ | | | |
-| update_tester_group | | | | | | | | | | | ✅ | | | ✅ | | | |
-| list_tester_groups | | | | | | | | | | ✅ | ✅ | | | ✅ | | | |
-| get_tester_group | | | | | | | | | | ✅ | ✅ | | | ✅ | | | |
-| get_potential_testers | | | | | | | | | | ✅ | ✅ | | | ✅ | | | |
-| get_testers | | | | | | | | | | ✅ | ✅ | | | ✅ | | | |
-| validate_bitrise_yml | | | | | | | | | | ✅ | | ✅ | | | | | |
-| step_search | | | | | | | | | | ✅ | | ✅ | | | | | |
-| step_inputs | | | | | | | | | | ✅ | | ✅ | | | | | |
-| list_available_stacks | | | | | | | | | | ✅ | | ✅ | | | | | |
-| codepush_list_deployments | | | | | | | | | | ✅ | ✅ | | | | ✅ | | |
-| codepush_get_deployment | | | | | | | | | | ✅ | ✅ | | | | ✅ | | |
-| codepush_create_deployment | | | | | | | | | | | ✅ | | | | ✅ | | |
-| codepush_update_deployment | | | | | | | | | | | ✅ | | | | ✅ | | |
-| codepush_delete_deployment | | | | | | | | | | | ✅ | | | | ✅ | | |
-| codepush_promote_deployment | | | | | | | | | | | ✅ | | | | ✅ | | |
-| codepush_rollback_deployment | | | | | | | | | | | ✅ | | | | ✅ | | |
-| codepush_list_updates | | | | | | | | | | ✅ | ✅ | | | | ✅ | | |
-| codepush_get_update | | | | | | | | | | ✅ | ✅ | | | | ✅ | | |
-| codepush_patch_update | | | | | | | | | | | ✅ | | | | ✅ | | |
-| codepush_delete_update | | | | | | | | | | | ✅ | | | | ✅ | | |
-| codepush_get_update_status | | | | | | | | | | ✅ | ✅ | | | | ✅ | | |
-| codepush_generate_update_upload_url | | | | | | | | | | | ✅ | | | | ✅ | | |
-| codepush_get_metrics | | | | | | | | | | ✅ | ✅ | | | | ✅ | | |
-| list_app_versions | | | | | | | | | | | | | | | | ✅ | |
-| get_app_version | | | | | | | | | | | | | | | | ✅ | |
-| create_app_version | | | | | | | | | | | | | | | | ✅ | |
-| update_app_version | | | | | | | | | | | | | | | | ✅ | |
-| delete_app_version | | | | | | | | | | | | | | | | ✅ | |
-| list_release_presets | | | | | | | | | | | | | | | | ✅ | |
-| get_release_preset | | | | | | | | | | | | | | | | ✅ | |
-| create_release_preset | | | | | | | | | | | | | | | | ✅ | |
-| update_release_preset | | | | | | | | | | | | | | | | ✅ | |
-| delete_release_preset | | | | | | | | | | | | | | | | ✅ | |
-| get_release_candidate | | | | | | | | | | | | | | | | ✅ | |
-| upload_release_candidate | | | | | | | | | | | | | | | | ✅ | |
-| get_release_candidate_upload_status | | | | | | | | | | | | | | | | ✅ | |
-| submit_release_candidate_for_beta_review | | | | | | | | | | | | | | | | ✅ | |
-| list_beta_testing_groups | | | | | | | | | | | | | | | | ✅ | |
-| start_beta_testing | | | | | | | | | | | | | | | | ✅ | |
-| stop_beta_testing | | | | | | | | | | | | | | | | ✅ | |
-| list_what_to_test_descriptions | | | | | | | | | | | | | | | | ✅ | |
-| create_what_to_test_description | | | | | | | | | | | | | | | | ✅ | |
-| update_what_to_test_description | | | | | | | | | | | | | | | | ✅ | |
-| delete_what_to_test_description | | | | | | | | | | | | | | | | ✅ | |
-| list_approval_tasks | | | | | | | | | | | | | | | | ✅ | |
-| get_approval_task | | | | | | | | | | | | | | | | ✅ | |
-| create_approval_task | | | | | | | | | | | | | | | | ✅ | |
-| update_approval_task | | | | | | | | | | | | | | | | ✅ | |
-| delete_approval_task | | | | | | | | | | | | | | | | ✅ | |
-| submit_for_app_store_review | | | | | | | | | | | | | | | | ✅ | |
-| get_app_store_review_status | | | | | | | | | | | | | | | | ✅ | |
-| cancel_app_store_review | | | | | | | | | | | | | | | | ✅ | |
-| release_to_app_store | | | | | | | | | | | | | | | | ✅ | |
-| pause_app_store_phased_release | | | | | | | | | | | | | | | | ✅ | |
-| continue_app_store_phased_release | | | | | | | | | | | | | | | | ✅ | |
-| complete_app_store_phased_release | | | | | | | | | | | | | | | | ✅ | |
-| get_app_store_release_status | | | | | | | | | | | | | | | | ✅ | |
-| get_app_store_release_settings | | | | | | | | | | | | | | | | ✅ | |
-| update_app_store_release_settings | | | | | | | | | | | | | | | | ✅ | |
-| update_google_play_release_notes | | | | | | | | | | | | | | | | ✅ | |
-| get_google_play_release | | | | | | | | | | | | | | | | ✅ | |
-| release_to_google_play | | | | | | | | | | | | | | | | ✅ | |
-| get_google_play_staged_rollout_schedule | | | | | | | | | | | | | | | | ✅ | |
-| create_google_play_staged_rollout_schedule | | | | | | | | | | | | | | | | ✅ | |
-| pause_google_play_staged_rollout_schedule | | | | | | | | | | | | | | | | ✅ | |
-| resume_google_play_staged_rollout_schedule | | | | | | | | | | | | | | | | ✅ | |
-| delete_google_play_staged_rollout_schedule | | | | | | | | | | | | | | | | ✅ | |
-| list_release_events | | | | | | | | | | | | | | | | ✅ | |
-| create_app_store_version | | | | | | | | | | | | | | | | ✅ | |
-| get_app_store_draft_version | | | | | | | | | | | | | | | | ✅ | |
-| update_app_store_draft_version | | | | | | | | | | | | | | | | ✅ | |
-| insights_get_build_totals | | | | | | | | | | ✅ | | | | | | | ✅ |
-| insights_get_build_series | | | | | | | | | | ✅ | | | | | | | ✅ |
-| insights_get_test_totals | | | | | | | | | | ✅ | | | | | | | ✅ |
-| insights_get_test_series | | | | | | | | | | ✅ | | | | | | | ✅ |
-| insights_list_flaky_tests | | | | | | | | | | ✅ | | | | | | | ✅ |
+| Tool | apps | builds | workspaces | outgoing-webhooks | artifacts | group-roles | cache-items | pipelines | account | read-only | release-management | configuration | release-management-app | release-management-build-distribution | release-management-code-push | release-management-store-releases | insights | ci-tests |
+|------|------|--------|------------|-------------------|-----------|-------------|-------------|-----------|---------|-----------|--------------------|---------------|------------------------|---------------------------------------|------------------------------|-----------------------------------|----------|----------|
+| list_apps | ✅ | | | | | | | | | ✅ | | | | | | | | |
+| register_app | ✅ | | | | | | | | | | | | | | | | | |
+| finish_bitrise_app | ✅ | | | | | | | | | | | | | | | | | |
+| get_app | ✅ | | | | | | | | | ✅ | | | | | | | | |
+| delete_app | ✅ | | | | | | | | | | | | | | | | | |
+| update_app | ✅ | | | | | | | | | | | | | | | | | |
+| get_bitrise_yml | ✅ | | | | | | | | | ✅ | | | | | | | | |
+| update_bitrise_yml | ✅ | | | | | | | | | | | | | | | | | |
+| list_branches | ✅ | | | | | | | | | ✅ | | | | | | | | |
+| register_ssh_key | ✅ | | | | | | | | | | | | | | | | | |
+| register_webhook | ✅ | | | | | | | | | | | | | | | | | |
+| list_quarantined_tests | ✅ | | | | | | | | | ✅ | | | | | | | | ✅ |
+| get_quarantined_test | ✅ | | | | | | | | | ✅ | | | | | | | | ✅ |
+| quarantine_test | ✅ | | | | | | | | | | | | | | | | | ✅ |
+| update_quarantined_test | ✅ | | | | | | | | | | | | | | | | | ✅ |
+| remove_quarantined_test | ✅ | | | | | | | | | | | | | | | | | ✅ |
+| list_builds | | ✅ | | | | | | | | ✅ | | | | | | | | |
+| trigger_bitrise_build | | ✅ | | | | | | | | | | | | | | | | |
+| get_build | | ✅ | | | | | | | | ✅ | | | | | | | | |
+| abort_build | | ✅ | | | | | | | | | | | | | | | | |
+| get_build_log | | ✅ | | | | | | | | ✅ | | | | | | | | |
+| get_build_bitrise_yml | | ✅ | | | | | | | | ✅ | | | | | | | | |
+| list_build_workflows | | ✅ | | | | | | | | ✅ | | | | | | | | |
+| get_build_steps | | ✅ | | | | | | | | ✅ | | | | | | | | |
+| get_build_test_results | | ✅ | | | | | | | | ✅ | | | | | | | | ✅ |
+| list_build_test_cases | | ✅ | | | | | | | | ✅ | | | | | | | | ✅ |
+| list_artifacts | | | | | ✅ | | | | | ✅ | | | | | | | | |
+| get_artifact | | | | | ✅ | | | | | ✅ | | | | | | | | |
+| delete_artifact | | | | | ✅ | | | | | | | | | | | | | |
+| update_artifact | | | | | ✅ | | | | | | | | | | | | | |
+| list_outgoing_webhooks | | | | ✅ | | | | | | ✅ | | | | | | | | |
+| delete_outgoing_webhook | | | | ✅ | | | | | | | | | | | | | | |
+| update_outgoing_webhook | | | | ✅ | | | | | | | | | | | | | | |
+| create_outgoing_webhook | | | | ✅ | | | | | | | | | | | | | | |
+| list_cache_items | | | | | | | ✅ | | | ✅ | | | | | | | | |
+| delete_all_cache_items | | | | | | | ✅ | | | | | | | | | | | |
+| delete_cache_item | | | | | | | ✅ | | | | | | | | | | | |
+| get_cache_item_download_url | | | | | | | ✅ | | | ✅ | | | | | | | | |
+| list_pipelines | | | | | | | | ✅ | | ✅ | | | | | | | | |
+| get_pipeline | | | | | | | | ✅ | | ✅ | | | | | | | | |
+| abort_pipeline | | | | | | | | ✅ | | | | | | | | | | |
+| rebuild_pipeline | | | | | | | | ✅ | | | | | | | | | | |
+| list_group_roles | | | | | | ✅ | | | | ✅ | | | | | | | | |
+| replace_group_roles | | | | | | ✅ | | | | | | | | | | | | |
+| list_workspaces | | | ✅ | | | | | | | ✅ | | | | | | | | |
+| get_workspace | | | ✅ | | | | | | | ✅ | | | | | | | | |
+| get_workspace_groups | | | ✅ | | | | | | | ✅ | | | | | | | | |
+| create_workspace_group | | | ✅ | | | | | | | | | | | | | | | |
+| get_workspace_members | | | ✅ | | | | | | | ✅ | | | | | | | | |
+| invite_member_to_workspace | | | ✅ | | | | | | | | | | | | | | | |
+| add_member_to_group | | | ✅ | | | | | | | | | | | | | | | |
+| me | | | | | | | | | ✅ | ✅ | | | | | | | | |
+| create_connected_app | | | | | | | | | | | ✅ | | ✅ | | | | | |
+| list_connected_apps | | | | | | | | | | ✅ | ✅ | | ✅ | | | | | |
+| get_connected_app | | | | | | | | | | ✅ | ✅ | | ✅ | | | | | |
+| update_connected_app | | | | | | | | | | | ✅ | | ✅ | | | | | |
+| list_installable_artifacts | | | | | | | | | | ✅ | ✅ | | ✅ | | | | | |
+| generate_installable_artifact_upload_url | | | | | | | | | | | ✅ | | ✅ | | | | | |
+| get_installable_artifact_upload_and_proc_status | | | | | | | | | | ✅ | ✅ | | ✅ | | | | | |
+| set_installable_artifact_public_install_page | | | | | | | | | | | ✅ | | ✅ | | | | | |
+| list_build_distribution_versions | | | | | | | | | | ✅ | ✅ | | | ✅ | | | | |
+| list_build_distribution_version_test_builds | | | | | | | | | | ✅ | ✅ | | | ✅ | | | | |
+| create_tester_group | | | | | | | | | | | ✅ | | | ✅ | | | | |
+| notify_tester_group | | | | | | | | | | | ✅ | | | ✅ | | | | |
+| add_testers_to_tester_group | | | | | | | | | | | ✅ | | | ✅ | | | | |
+| update_tester_group | | | | | | | | | | | ✅ | | | ✅ | | | | |
+| list_tester_groups | | | | | | | | | | ✅ | ✅ | | | ✅ | | | | |
+| get_tester_group | | | | | | | | | | ✅ | ✅ | | | ✅ | | | | |
+| get_potential_testers | | | | | | | | | | ✅ | ✅ | | | ✅ | | | | |
+| get_testers | | | | | | | | | | ✅ | ✅ | | | ✅ | | | | |
+| validate_bitrise_yml | | | | | | | | | | ✅ | | ✅ | | | | | | |
+| step_search | | | | | | | | | | ✅ | | ✅ | | | | | | |
+| step_inputs | | | | | | | | | | ✅ | | ✅ | | | | | | |
+| list_available_stacks | | | | | | | | | | ✅ | | ✅ | | | | | | |
+| codepush_list_deployments | | | | | | | | | | ✅ | ✅ | | | | ✅ | | | |
+| codepush_get_deployment | | | | | | | | | | ✅ | ✅ | | | | ✅ | | | |
+| codepush_create_deployment | | | | | | | | | | | ✅ | | | | ✅ | | | |
+| codepush_update_deployment | | | | | | | | | | | ✅ | | | | ✅ | | | |
+| codepush_delete_deployment | | | | | | | | | | | ✅ | | | | ✅ | | | |
+| codepush_promote_deployment | | | | | | | | | | | ✅ | | | | ✅ | | | |
+| codepush_rollback_deployment | | | | | | | | | | | ✅ | | | | ✅ | | | |
+| codepush_list_updates | | | | | | | | | | ✅ | ✅ | | | | ✅ | | | |
+| codepush_get_update | | | | | | | | | | ✅ | ✅ | | | | ✅ | | | |
+| codepush_patch_update | | | | | | | | | | | ✅ | | | | ✅ | | | |
+| codepush_delete_update | | | | | | | | | | | ✅ | | | | ✅ | | | |
+| codepush_get_update_status | | | | | | | | | | ✅ | ✅ | | | | ✅ | | | |
+| codepush_generate_update_upload_url | | | | | | | | | | | ✅ | | | | ✅ | | | |
+| codepush_get_metrics | | | | | | | | | | ✅ | ✅ | | | | ✅ | | | |
+| list_app_versions | | | | | | | | | | | | | | | | ✅ | | |
+| get_app_version | | | | | | | | | | | | | | | | ✅ | | |
+| create_app_version | | | | | | | | | | | | | | | | ✅ | | |
+| update_app_version | | | | | | | | | | | | | | | | ✅ | | |
+| delete_app_version | | | | | | | | | | | | | | | | ✅ | | |
+| list_release_presets | | | | | | | | | | | | | | | | ✅ | | |
+| get_release_preset | | | | | | | | | | | | | | | | ✅ | | |
+| create_release_preset | | | | | | | | | | | | | | | | ✅ | | |
+| update_release_preset | | | | | | | | | | | | | | | | ✅ | | |
+| delete_release_preset | | | | | | | | | | | | | | | | ✅ | | |
+| get_release_candidate | | | | | | | | | | | | | | | | ✅ | | |
+| upload_release_candidate | | | | | | | | | | | | | | | | ✅ | | |
+| get_release_candidate_upload_status | | | | | | | | | | | | | | | | ✅ | | |
+| submit_release_candidate_for_beta_review | | | | | | | | | | | | | | | | ✅ | | |
+| list_beta_testing_groups | | | | | | | | | | | | | | | | ✅ | | |
+| start_beta_testing | | | | | | | | | | | | | | | | ✅ | | |
+| stop_beta_testing | | | | | | | | | | | | | | | | ✅ | | |
+| list_what_to_test_descriptions | | | | | | | | | | | | | | | | ✅ | | |
+| create_what_to_test_description | | | | | | | | | | | | | | | | ✅ | | |
+| update_what_to_test_description | | | | | | | | | | | | | | | | ✅ | | |
+| delete_what_to_test_description | | | | | | | | | | | | | | | | ✅ | | |
+| list_approval_tasks | | | | | | | | | | | | | | | | ✅ | | |
+| get_approval_task | | | | | | | | | | | | | | | | ✅ | | |
+| create_approval_task | | | | | | | | | | | | | | | | ✅ | | |
+| update_approval_task | | | | | | | | | | | | | | | | ✅ | | |
+| delete_approval_task | | | | | | | | | | | | | | | | ✅ | | |
+| submit_for_app_store_review | | | | | | | | | | | | | | | | ✅ | | |
+| get_app_store_review_status | | | | | | | | | | | | | | | | ✅ | | |
+| cancel_app_store_review | | | | | | | | | | | | | | | | ✅ | | |
+| release_to_app_store | | | | | | | | | | | | | | | | ✅ | | |
+| pause_app_store_phased_release | | | | | | | | | | | | | | | | ✅ | | |
+| continue_app_store_phased_release | | | | | | | | | | | | | | | | ✅ | | |
+| complete_app_store_phased_release | | | | | | | | | | | | | | | | ✅ | | |
+| get_app_store_release_status | | | | | | | | | | | | | | | | ✅ | | |
+| get_app_store_release_settings | | | | | | | | | | | | | | | | ✅ | | |
+| update_app_store_release_settings | | | | | | | | | | | | | | | | ✅ | | |
+| update_google_play_release_notes | | | | | | | | | | | | | | | | ✅ | | |
+| get_google_play_release | | | | | | | | | | | | | | | | ✅ | | |
+| release_to_google_play | | | | | | | | | | | | | | | | ✅ | | |
+| get_google_play_staged_rollout_schedule | | | | | | | | | | | | | | | | ✅ | | |
+| create_google_play_staged_rollout_schedule | | | | | | | | | | | | | | | | ✅ | | |
+| pause_google_play_staged_rollout_schedule | | | | | | | | | | | | | | | | ✅ | | |
+| resume_google_play_staged_rollout_schedule | | | | | | | | | | | | | | | | ✅ | | |
+| delete_google_play_staged_rollout_schedule | | | | | | | | | | | | | | | | ✅ | | |
+| list_release_events | | | | | | | | | | | | | | | | ✅ | | |
+| create_app_store_version | | | | | | | | | | | | | | | | ✅ | | |
+| get_app_store_draft_version | | | | | | | | | | | | | | | | ✅ | | |
+| update_app_store_draft_version | | | | | | | | | | | | | | | | ✅ | | |
+| insights_get_build_totals | | | | | | | | | | ✅ | | | | | | | ✅ | |
+| insights_get_build_series | | | | | | | | | | ✅ | | | | | | | ✅ | |
+| insights_get_test_totals | | | | | | | | | | ✅ | | | | | | | ✅ | |
+| insights_get_test_series | | | | | | | | | | ✅ | | | | | | | ✅ | |
+| insights_list_flaky_tests | | | | | | | | | | ✅ | | | | | | | ✅ | |

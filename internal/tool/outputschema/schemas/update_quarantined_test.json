@@ -1,0 +1,123 @@
+{
+  "description": "Response of PATCH /apps/{app-slug}/quarantined-tests/{quarantined-test-id} (Bitrise API, HTTP 200).",
+  "properties": {
+    "class_name": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "comment": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "filters": {
+      "description": "Limits the quarantine to builds on matching branches and of matching Workflows or Pipelines.",
+      "properties": {
+        "branches": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "targets": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        }
+      },
+      "type": [
+        "object",
+        "null"
+      ]
+    },
+    "id": {
+      "description": "ID of the quarantined test",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "quarantined_at": {
+      "format": "date-time",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "quarantined_by": {
+      "description": "Username of the user who quarantined the test",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "quarantined_from": {
+      "description": "Where the test was quarantined from",
+      "properties": {
+        "number": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "slug": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "source": {
+          "enum": [
+            "api",
+            "build",
+            "insights",
+            "pipeline",
+            null
+          ],
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "type": [
+        "object",
+        "null"
+      ]
+    },
+    "test_case_identifier": {
+      "description": "Identifier of the test case, when the test report provides one",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "test_case_name": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "test_suite_name": {
+      "description": "Names of the test suites containing the test case, outermost first",
+      "items": {
+        "type": "string"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    }
+  },
+  "type": "object"
+}

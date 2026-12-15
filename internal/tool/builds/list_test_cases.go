@@ -10,9 +10,9 @@ import (
 )
 
 var ListTestCases = bitrise.Tool{
-	APIGroups: []string{"builds", "read-only"},
+	APIGroups: []string{"builds", "ci-tests", "read-only"},
 	Definition: mcp.NewTool("list_build_test_cases",
-		mcp.WithDescription("List the test cases of a finished build of a given app as one flat list, sorted and limited across all test suites, with their status, duration and failure message. Use it for questions like the slowest tests of a build or every flaky test; get_build_test_results returns the same test cases nested in their test suites. Each test case carries the path of test suites it is nested in, and the test_suites and test_case_identifier that quarantining it takes. Requires a plan that includes test reports."),
+		mcp.WithDescription("List the test cases of a finished build of a given app as one flat list, sorted and limited across all test suites, with their status, duration and failure message. Use it for questions like the slowest tests of a build or every flaky test; get_build_test_results returns the same test cases nested in their test suites. Each test case carries the path of test suites it is nested in, and the test_suites and test_case_identifier that quarantine_test takes. Requires a plan that includes test reports."),
 		mcp.WithString("app_slug",
 			mcp.Description("Identifier of the Bitrise app"),
 			mcp.Required(),
