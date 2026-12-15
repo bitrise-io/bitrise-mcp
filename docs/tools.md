@@ -146,7 +146,7 @@ Tests quarantined on an app are excluded from the test runs of the builds the qu
      - `app_slug`: Identifier of the Bitrise app
 
 2. `get_quarantined_test`
-   - Get a quarantined test: the test case it matches, its scope, the comment, and who quarantined it, when and from where
+   - Get a quarantined test: the test case it matches, its scope (empty lists mean every branch and every Workflow and Pipeline), the comment, and who quarantined it, when and from where
    - Arguments:
      - `app_slug`: Identifier of the Bitrise app
      - `quarantined_test_id`: ID of the quarantined test
@@ -156,20 +156,21 @@ Tests quarantined on an app are excluded from the test runs of the builds the qu
    - Arguments:
      - `app_slug`: Identifier of the Bitrise app
      - `test_case_name`: Name of the test case
-     - `test_suites`: Names of the test suites the test case belongs to, outermost first (the `test_suites` of `list_build_test_cases`, not `suite_path`)
-     - `class_name` (optional): Class name of the test case
-     - `test_case_identifier` (optional): Identifier of the test case, if the test report gives one
+     - `test_suites`: Names of the test suites the test case belongs to, outermost first (the `test_suites` of `list_build_test_cases`, not `suite_path`). A test case without test suites cannot be quarantined
+     - `class_name` (optional): Class name of the test case; pass it whenever `list_build_test_cases` gives one, as the quarantine only matches identical values
+     - `test_case_identifier` (optional): Identifier of the test case; pass it whenever `list_build_test_cases` gives one
      - `build_slug` (optional): A build the test ran in, recorded as where it was quarantined from
      - `comment` (optional): Why the test is quarantined
      - `branches` (optional): Quarantine the test only on these branches; `*` is a wildcard
      - `targets` (optional): Quarantine the test only in these Workflows or Pipelines; `*` is a wildcard
 
 4. `update_quarantined_test`
-   - Change the comment or scope of a quarantined test. Only what you pass changes: `branches` replaces the branches but keeps the targets and the comment.
+   - Change the comment or scope of a quarantined test. Only what you pass changes: `branches` replaces the branches but keeps the targets and the comment. An empty `branches` or `targets` list is rejected; use `all_branches` or `all_targets` to remove a limit.
    - Arguments:
      - `app_slug`: Identifier of the Bitrise app
      - `quarantined_test_id`: ID of the quarantined test
-     - `comment` (optional): Why the test is quarantined; an empty value removes the comment
+     - `comment` (optional): Why the test is quarantined, replacing the current comment
+     - `clear_comment` (optional): Remove the comment; cannot be combined with `comment`
      - `branches` (optional): Quarantine the test only on these branches, replacing the current ones
      - `targets` (optional): Quarantine the test only in these Workflows or Pipelines, replacing the current ones
      - `all_branches` (optional): Quarantine the test on every branch; cannot be combined with `branches`

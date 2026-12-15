@@ -23,9 +23,17 @@ func TestUpdateQuarantinedTest_Body(t *testing.T) {
 			args:     map[string]any{"comment": "Tracked in JIRA-123"},
 			wantBody: `{"comment":"Tracked in JIRA-123"}`,
 		},
-		"empty comment removes it": {
-			args:     map[string]any{"comment": ""},
+		"clear_comment removes it": {
+			args:     map[string]any{"clear_comment": true},
 			wantBody: `{"comment":""}`,
+		},
+		"empty comment keeps it": {
+			args:     map[string]any{"comment": "", "branches": []any{"main"}},
+			wantBody: `{"filters":{"branches":["main"]}}`,
+		},
+		"comment with clear_comment": {
+			args:    map[string]any{"comment": "x", "clear_comment": true},
+			wantErr: "comment and clear_comment cannot be combined",
 		},
 		"branches replace, targets kept": {
 			args:     map[string]any{"branches": []any{"main", "release/*"}},
@@ -35,9 +43,9 @@ func TestUpdateQuarantinedTest_Body(t *testing.T) {
 			args:     map[string]any{"all_branches": true, "all_targets": true},
 			wantBody: `{"filters":{"branches":null,"targets":null}}`,
 		},
-		"empty branches list changes nothing": {
-			args:    map[string]any{"branches": []any{}},
-			wantErr: "nothing to update",
+		"empty branches list is rejected": {
+			args:    map[string]any{"comment": "x", "branches": []any{}},
+			wantErr: "an empty branches list changes nothing; pass all_branches",
 		},
 		"branches with all_branches": {
 			args:    map[string]any{"branches": []any{"main"}, "all_branches": true},

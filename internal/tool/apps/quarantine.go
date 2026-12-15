@@ -28,14 +28,14 @@ var QuarantineTest = bitrise.Tool{
 		),
 		mcp.WithArray("test_suites",
 			mcp.WithStringItems(),
-			mcp.Description("Names of the test suites the test case belongs to, outermost first, as the test_suites field of list_build_test_cases gives them"),
+			mcp.Description("Names of the test suites the test case belongs to, outermost first, as the test_suites field of list_build_test_cases gives them. A test case without test suites cannot be quarantined"),
 			mcp.Required(),
 		),
 		mcp.WithString("class_name",
-			mcp.Description("Class name of the test case, if it has one"),
+			mcp.Description("Class name of the test case. Pass it whenever list_build_test_cases gives one: the quarantine only matches a test case with exactly these values"),
 		),
 		mcp.WithString("test_case_identifier",
-			mcp.Description("Identifier of the test case, if the test report gives one"),
+			mcp.Description("Identifier of the test case. Pass it whenever list_build_test_cases gives one: the quarantine only matches a test case with exactly these values"),
 		),
 		mcp.WithString("build_slug",
 			mcp.Description("Identifier of a build of the app the test ran in, recorded as where the test was quarantined from. Without it, the test is recorded as quarantined from the API"),
@@ -69,6 +69,9 @@ var QuarantineTest = bitrise.Tool{
 		suites, err := request.RequireStringSlice("test_suites")
 		if err != nil {
 			return mcp.NewToolResultError(err.Error()), nil
+		}
+		if len(suites) == 0 {
+			return mcp.NewToolResultError("test_suites is empty: a test case without test suites cannot be quarantined"), nil
 		}
 
 		body := map[string]any{
