@@ -12,7 +12,7 @@ import (
 var UpdateQuarantinedTest = bitrise.Tool{
 	APIGroups: []string{"apps", "ci-tests"},
 	Definition: mcp.NewTool("update_quarantined_test",
-		mcp.WithDescription("Change the comment or scope of a test quarantined on an app. Only what you pass changes: branches replaces the branches but keeps the targets and the comment. "+
+		mcp.WithDescription("Change the comment or scope of a test quarantined on an app. Only what you pass changes: branches replaces the branches but keeps the targets and the comment, and an empty comment or list is ignored. "+
 			"all_branches and all_targets remove the branch or target limit, so the quarantine applies to every branch or every Workflow and Pipeline; clear_comment removes the comment. "+
 			"Requires permission to run builds on the app and a plan that includes test quarantine."),
 		mcp.WithString("app_slug",
@@ -31,11 +31,11 @@ var UpdateQuarantinedTest = bitrise.Tool{
 		),
 		mcp.WithArray("branches",
 			mcp.WithStringItems(),
-			mcp.Description("Quarantine the test only on these branches, replacing the current ones. '*' is a wildcard: release/* matches every release branch. Omit it to keep the branches; use all_branches to remove the branch limit"),
+			mcp.Description("Quarantine the test only on these branches, replacing the current ones. '*' is a wildcard: release/* matches every release branch. Omitted or empty, the branches are kept; use all_branches to remove the branch limit"),
 		),
 		mcp.WithArray("targets",
 			mcp.WithStringItems(),
-			mcp.Description("Quarantine the test only in these Workflows or Pipelines, replacing the current ones. '*' is a wildcard. Omit it to keep the targets; use all_targets to remove the target limit"),
+			mcp.Description("Quarantine the test only in these Workflows or Pipelines, replacing the current ones. '*' is a wildcard. Omitted or empty, the targets are kept; use all_targets to remove the target limit"),
 		),
 		mcp.WithBoolean("all_branches",
 			mcp.Description("Quarantine the test on every branch. Cannot be combined with branches"),
@@ -60,8 +60,8 @@ var UpdateQuarantinedTest = bitrise.Tool{
 		}
 
 		body := map[string]any{}
-		// Clients often fill optional strings with "", so only clear_comment
-		// removes the comment.
+		// Clients often fill optional values with "" or [], so an empty comment
+		// or list changes nothing; clear_comment and all_* clear them.
 		comment := request.GetString("comment", "")
 		clearComment := request.GetBool("clear_comment", false)
 		switch {
@@ -74,14 +74,12 @@ var UpdateQuarantinedTest = bitrise.Tool{
 		}
 		filters := map[string]any{}
 		for _, f := range []struct{ list, all string }{{"branches", "all_branches"}, {"targets", "all_targets"}} {
-			list, listPassed, err := stringListArg(request, f.list)
+			list, err := stringListArg(request, f.list)
 			if err != nil {
 				return mcp.NewToolResultError(err.Error()), nil
 			}
 			all := request.GetBool(f.all, false)
 			switch {
-			case listPassed && len(list) == 0:
-				return mcp.NewToolResultError(fmt.Sprintf("%s is empty: omit it to keep the current %s, or pass %s to remove the limit", f.list, f.list, f.all)), nil
 			case len(list) > 0 && all:
 				return mcp.NewToolResultError(fmt.Sprintf("%s and %s cannot be combined", f.list, f.all)), nil
 			case len(list) > 0:

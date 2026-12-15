@@ -152,13 +152,13 @@ Tests quarantined on an app are excluded from the test runs of the builds the qu
      - `quarantined_test_id`: ID of the quarantined test
 
 3. `quarantine_test`
-   - Quarantine a test. A quarantine matches a test case by its exact test suites, name and class name, or by its identifier when the test report gives one; take these from `list_build_test_cases` for a build the test ran in, and pass that build as `build_slug`. `insights_list_flaky_tests` does not give these values. It applies to every branch and every Workflow and Pipeline unless `branches` or `targets` narrow it. If the test is already quarantined, the error contains the existing quarantine.
+   - Quarantine a test. A quarantine matches a test case by its exact test suites, name and class name, or by its identifier when the test report gives one; take these from `list_build_test_cases` for a build the test ran in, and pass that build as `build_slug` (`insights_list_flaky_tests` does not give these values). It applies to every branch and every Workflow and Pipeline unless `branches` or `targets` narrow it. If the test is already quarantined, the error contains the existing quarantine.
    - Arguments:
      - `app_slug`: Identifier of the Bitrise app
      - `test_case_name`: Name of the test case
      - `test_suites`: Names of the test suites the test case belongs to, outermost first (the `test_suites` of `list_build_test_cases`, not `suite_path`). A test case without test suites cannot be quarantined
      - `class_name` (optional): Class name of the test case; pass it whenever `list_build_test_cases` gives one, as the quarantine only matches identical values
-     - `test_case_identifier` (optional): Identifier of the test case; pass it whenever `list_build_test_cases` gives one
+     - `test_case_identifier` (optional): Identifier of the test case; pass it whenever `list_build_test_cases` gives one, as a quarantine with an identifier matches the test case by its identifier
      - `build_slug` (optional): A build the test ran in, recorded as where it was quarantined from
      - `comment` (optional): Why the test is quarantined
      - `branches` (optional): Quarantine the test only on these branches; `*` is a wildcard
@@ -167,7 +167,7 @@ Tests quarantined on an app are excluded from the test runs of the builds the qu
    Lists sent with another type, such as a JSON-encoded string, or with an empty item are rejected rather than ignored, as are an empty `test_case_name` and `test_suites`.
 
 4. `update_quarantined_test`
-   - Change the comment or scope of a quarantined test. Only what you pass changes: `branches` replaces the branches but keeps the targets and the comment. An empty `branches` or `targets` list is rejected: omit it to keep the current list, or use `all_branches` or `all_targets` to remove the limit.
+   - Change the comment or scope of a quarantined test. Only what you pass changes: `branches` replaces the branches but keeps the targets and the comment. An empty `comment`, `branches` or `targets` is ignored; use `clear_comment`, `all_branches` or `all_targets` to clear them.
    - Arguments:
      - `app_slug`: Identifier of the Bitrise app
      - `quarantined_test_id`: ID of the quarantined test
@@ -1089,7 +1089,7 @@ Common arguments of every Insights tool:
      - `limit` (optional): Max number of groups, 1-100 (default: 20)
 
 5. `insights_list_flaky_tests`
-   - Test cases that were rerun after a flaky result in the window, one page at a time, ranked. The window may span at most 2 years.
+   - Test cases that were rerun after a flaky result in the window, one page at a time, ranked. To quarantine one, find it in a recent build with `list_build_test_cases`, which gives the values `quarantine_test` takes. The window may span at most 2 years.
    - Arguments:
      - `branch`, `workflow`, `test_suite` (optional): as above (no `pipeline` filter on this tool)
      - `test_case` (optional): Keep only these test cases

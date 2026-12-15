@@ -14,6 +14,7 @@ var ListFlakyTests = bitrise.Tool{
 		toolOptions(
 			"List the flaky test cases of a project from Bitrise Insights: test cases that were rerun after a flaky result "+
 				"in the time window, one page at a time, ranked by rerun count or flaky rate. "+
+				"To quarantine one, find it in a recent build with list_build_test_cases, which gives the values quarantine_test takes. "+
 				windowNote+" The window may span at most 2 years."+planNote,
 			scopeOptions(),
 			[]mcp.ToolOption{

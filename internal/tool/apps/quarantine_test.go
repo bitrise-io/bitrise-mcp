@@ -76,11 +76,15 @@ func TestQuarantineTest_Body(t *testing.T) {
 		},
 		"branches as a string": {
 			args:    map[string]any{"branches": "main"},
-			wantErr: "branches must be an array of strings",
+			wantErr: "branches is a string: pass a JSON array of strings",
 		},
 		"branches as a JSON-encoded array": {
 			args:    map[string]any{"branches": `["main"]`},
-			wantErr: "branches must be an array of strings",
+			wantErr: "branches is a string: pass a JSON array of strings",
+		},
+		"targets as an object": {
+			args:    map[string]any{"targets": map[string]any{"name": "primary"}},
+			wantErr: "targets must be an array of strings",
 		},
 		"empty branch name": {
 			args:    map[string]any{"branches": []any{""}},

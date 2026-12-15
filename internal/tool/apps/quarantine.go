@@ -15,8 +15,7 @@ var QuarantineTest = bitrise.Tool{
 	Definition: mcp.NewTool("quarantine_test",
 		mcp.WithDescription("Quarantine a test of an app, so it is excluded from the test runs of the app's builds and a flaky test does not fail them. "+
 			"A quarantine matches a test case by its exact test suites, name and class name, or by its identifier when the test report gives one. "+
-			"Take the values from list_build_test_cases for a build the test ran in: its name, class_name, test_suites (not suite_path, which can differ) and test_case_identifier, and pass that build as build_slug. "+
-			"insights_list_flaky_tests does not give these values: find the test case in a recent build with list_build_test_cases. "+
+			"Take the values from list_build_test_cases for a build the test ran in (insights_list_flaky_tests does not give them): its name, class_name, test_suites (not suite_path, which can differ) and test_case_identifier, and pass that build as build_slug. "+
 			"The quarantine applies to every branch and every Workflow and Pipeline unless branches or targets narrow it. "+
 			"If the test is already quarantined, the call fails and the error contains the existing quarantine; change its scope with update_quarantined_test instead. "+
 			"Requires permission to run builds on the app and a plan that includes test quarantine."),
@@ -37,7 +36,7 @@ var QuarantineTest = bitrise.Tool{
 			mcp.Description("Class name of the test case. Pass it whenever list_build_test_cases gives one: the quarantine only matches a test case with exactly these values"),
 		),
 		mcp.WithString("test_case_identifier",
-			mcp.Description("Identifier of the test case. Pass it whenever list_build_test_cases gives one: the quarantine only matches a test case with exactly these values"),
+			mcp.Description("Identifier of the test case. Pass it whenever list_build_test_cases gives one: a quarantine with an identifier matches the test case by its identifier"),
 		),
 		mcp.WithString("build_slug",
 			mcp.Description("Identifier of a build of the app the test ran in, recorded as where the test was quarantined from. Without it, the test is recorded as quarantined from the API"),
@@ -71,7 +70,7 @@ var QuarantineTest = bitrise.Tool{
 		if strings.TrimSpace(name) == "" {
 			return mcp.NewToolResultError("test_case_name is empty"), nil
 		}
-		suites, _, err := stringListArg(request, "test_suites")
+		suites, err := stringListArg(request, "test_suites")
 		if err != nil {
 			return mcp.NewToolResultError(err.Error()), nil
 		}
@@ -88,11 +87,11 @@ var QuarantineTest = bitrise.Tool{
 				body[key] = v
 			}
 		}
-		branches, _, err := stringListArg(request, "branches")
+		branches, err := stringListArg(request, "branches")
 		if err != nil {
 			return mcp.NewToolResultError(err.Error()), nil
 		}
-		targets, _, err := stringListArg(request, "targets")
+		targets, err := stringListArg(request, "targets")
 		if err != nil {
 			return mcp.NewToolResultError(err.Error()), nil
 		}
@@ -113,36 +112,33 @@ var QuarantineTest = bitrise.Tool{
 	},
 }
 
-// stringListArg reads an optional array of strings. A missing or null value is
-// not passed. A value of another type, such as an array sent as a JSON string,
-// or one with an empty item is an error rather than ignored, because dropping
-// a branch or target list would widen the quarantine.
-func stringListArg(request mcp.CallToolRequest, key string) (list []string, passed bool, err error) {
-	v, ok := request.GetArguments()[key]
-	if !ok || v == nil {
-		return nil, false, nil
+// stringListArg reads an optional array of strings; a missing or null value
+// is an empty list. A value of another type, such as an array sent as a
+// JSON-encoded string, or one with an empty item is an error rather than
+// ignored, because dropping a branch or target list would widen the
+// quarantine.
+func stringListArg(request mcp.CallToolRequest, key string) ([]string, error) {
+	v := request.GetArguments()[key]
+	if v == nil {
+		return nil, nil
 	}
-	var items []any
-	switch v := v.(type) {
-	case []any:
-		items = v
-	case []string:
-		for _, s := range v {
-			items = append(items, s)
-		}
-	default:
-		return nil, true, fmt.Errorf("%s must be an array of strings", key)
+	if _, ok := v.(string); ok {
+		return nil, fmt.Errorf("%s is a string: pass a JSON array of strings, not a JSON-encoded string", key)
 	}
-	list = make([]string, 0, len(items))
+	items, ok := v.([]any)
+	if !ok {
+		return nil, fmt.Errorf("%s must be an array of strings", key)
+	}
+	list := make([]string, 0, len(items))
 	for _, item := range items {
 		s, ok := item.(string)
 		if !ok {
-			return nil, true, fmt.Errorf("%s must be an array of strings", key)
+			return nil, fmt.Errorf("%s must be an array of strings", key)
 		}
 		if strings.TrimSpace(s) == "" {
-			return nil, true, fmt.Errorf("%s contains an empty value", key)
+			return nil, fmt.Errorf("%s contains an empty value", key)
 		}
 		list = append(list, s)
 	}
-	return list, true, nil
+	return list, nil
 }

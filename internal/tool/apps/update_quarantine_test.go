@@ -55,12 +55,24 @@ func TestUpdateQuarantinedTest_Body(t *testing.T) {
 			args:     map[string]any{"comment": "x", "branches": nil},
 			wantBody: `{"comment":"x"}`,
 		},
-		"empty branches list is rejected": {
-			args:    map[string]any{"comment": "x", "branches": []any{}},
-			wantErr: "branches is empty: omit it to keep the current branches, or pass all_branches",
+		"empty lists are ignored": {
+			args:     map[string]any{"comment": "x", "branches": []any{}, "targets": []any{}},
+			wantBody: `{"comment":"x"}`,
 		},
-		"branches as a string": {
-			args:    map[string]any{"branches": "main"},
+		"empty branches with all_branches": {
+			args:     map[string]any{"branches": []any{}, "all_branches": true},
+			wantBody: `{"filters":{"branches":null}}`,
+		},
+		"empty lists only": {
+			args:    map[string]any{"branches": []any{}, "targets": []any{}},
+			wantErr: "nothing to update",
+		},
+		"branches as a JSON-encoded array": {
+			args:    map[string]any{"branches": `["main"]`},
+			wantErr: "branches is a string: pass a JSON array of strings, not a JSON-encoded string",
+		},
+		"branches with a number": {
+			args:    map[string]any{"branches": []any{"main", 1}},
 			wantErr: "branches must be an array of strings",
 		},
 		"empty target name": {
