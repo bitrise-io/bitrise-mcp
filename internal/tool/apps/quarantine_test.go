@@ -66,9 +66,9 @@ func TestQuarantineTest_Body(t *testing.T) {
 			args:    map[string]any{"test_suites": nil},
 			wantErr: "a test case without test suites cannot be quarantined",
 		},
-		"empty test suite name": {
-			args:    map[string]any{"test_suites": []any{"AppTests", ""}},
-			wantErr: "test_suites contains an empty value",
+		"unnamed test suite": {
+			args:     map[string]any{"test_suites": []any{"", "LoginTests"}},
+			wantBody: `{"test_case_name":"testScore","test_suite_name":["","LoginTests"]}`,
 		},
 		"empty test case name": {
 			args:    map[string]any{"test_case_name": " "},

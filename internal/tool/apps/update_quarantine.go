@@ -74,7 +74,7 @@ var UpdateQuarantinedTest = bitrise.Tool{
 		}
 		filters := map[string]any{}
 		for _, f := range []struct{ list, all string }{{"branches", "all_branches"}, {"targets", "all_targets"}} {
-			list, err := stringListArg(request, f.list)
+			list, err := stringListArg(request, f.list, true)
 			if err != nil {
 				return mcp.NewToolResultError(err.Error()), nil
 			}

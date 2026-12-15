@@ -70,7 +70,7 @@ var QuarantineTest = bitrise.Tool{
 		if strings.TrimSpace(name) == "" {
 			return mcp.NewToolResultError("test_case_name is empty"), nil
 		}
-		suites, err := stringListArg(request, "test_suites")
+		suites, err := stringListArg(request, "test_suites", false)
 		if err != nil {
 			return mcp.NewToolResultError(err.Error()), nil
 		}
@@ -87,11 +87,11 @@ var QuarantineTest = bitrise.Tool{
 				body[key] = v
 			}
 		}
-		branches, err := stringListArg(request, "branches")
+		branches, err := stringListArg(request, "branches", true)
 		if err != nil {
 			return mcp.NewToolResultError(err.Error()), nil
 		}
-		targets, err := stringListArg(request, "targets")
+		targets, err := stringListArg(request, "targets", true)
 		if err != nil {
 			return mcp.NewToolResultError(err.Error()), nil
 		}
@@ -114,10 +114,11 @@ var QuarantineTest = bitrise.Tool{
 
 // stringListArg reads an optional array of strings; a missing or null value
 // is an empty list. A value of another type, such as an array sent as a
-// JSON-encoded string, or one with an empty item is an error rather than
-// ignored, because dropping a branch or target list would widen the
-// quarantine.
-func stringListArg(request mcp.CallToolRequest, key string) ([]string, error) {
+// JSON-encoded string, is an error rather than ignored, because dropping a
+// branch or target list would widen the quarantine. So is an empty item when
+// rejectEmpty is set: an empty branch or target never matches, while a test
+// report can have a test suite without a name.
+func stringListArg(request mcp.CallToolRequest, key string, rejectEmpty bool) ([]string, error) {
 	v := request.GetArguments()[key]
 	if v == nil {
 		return nil, nil
@@ -135,7 +136,7 @@ func stringListArg(request mcp.CallToolRequest, key string) ([]string, error) {
 		if !ok {
 			return nil, fmt.Errorf("%s must be an array of strings", key)
 		}
-		if strings.TrimSpace(s) == "" {
+		if rejectEmpty && strings.TrimSpace(s) == "" {
 			return nil, fmt.Errorf("%s contains an empty value", key)
 		}
 		list = append(list, s)

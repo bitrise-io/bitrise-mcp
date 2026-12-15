@@ -16,7 +16,7 @@ The `release-management` toolset enables every Release Management tool except st
 - `release-management-build-distribution`: build distribution versions and test builds, tester groups and testers
 - `release-management-code-push`: CodePush deployments and updates
 
-The `ci-tests` toolset collects the tools for a build's test results and for test quarantine. The test result tools are also in `builds`, and the quarantined test tools in `apps`. Enable `ci-tests` on its own to get these tools without the rest of `apps` and `builds`.
+The `ci-tests` toolset collects the tools for a build's test results and for test quarantine. The test result tools are also in `builds`, and the quarantined test tools in `apps`. `ci-tests` has no tool to list apps or builds, so to use it without `apps` and `builds`, pair it with a toolset that does, such as `read-only`.
 
 The store release tools are in `release-management-store-releases` only: app versions and their way to the stores, from release candidate and beta testing through approvals and store review to the rollout, and the release presets new app versions start from. Neither `release-management`, `read-only` nor the default toolset includes them, so enable `release-management-store-releases` or `all` to use them.
 
@@ -164,7 +164,7 @@ Tests quarantined on an app are excluded from the test runs of the builds the qu
      - `branches` (optional): Quarantine the test only on these branches; `*` is a wildcard
      - `targets` (optional): Quarantine the test only in these Workflows or Pipelines; `*` is a wildcard
 
-   Lists sent with another type, such as a JSON-encoded string, or with an empty item are rejected rather than ignored, as are an empty `test_case_name` and `test_suites`.
+   Lists sent with another type, such as a JSON-encoded string, are rejected rather than ignored, as are empty items in `branches` and `targets`, an empty `test_case_name` and an empty `test_suites`.
 
 4. `update_quarantined_test`
    - Change the comment or scope of a quarantined test. Only what you pass changes: `branches` replaces the branches but keeps the targets and the comment. An empty `comment`, `branches` or `targets` is ignored; use `clear_comment`, `all_branches` or `all_targets` to clear them.
