@@ -138,7 +138,7 @@ Every tool carries the MCP behavioral annotations (`readOnlyHint`, `destructiveH
 
 ### Quarantined Tests
 
-Tests quarantined on an app are excluded from the test runs of the builds the quarantine applies to, so a flaky test does not fail them. These tools are in the `apps` and `ci-tests` toolsets. Changing quarantined tests requires permission to run builds on the app and a plan that includes test quarantine.
+Tests quarantined on an app are excluded from the test runs of the builds the quarantine applies to, so a flaky test does not fail them. These tools are in the `apps` and `ci-tests` toolsets. Changing quarantined tests requires permission to run builds on the app and a plan that includes test quarantine. `quarantine_test` and `update_quarantined_test` reject a list argument sent with another type, such as a JSON-encoded string, rather than ignore it, and an empty item in `branches` or `targets`.
 
 1. `list_quarantined_tests`
    - List the tests quarantined on an app, oldest first, with the branches and Workflows or Pipelines each is limited to (empty or null lists mean every branch and every Workflow and Pipeline). The `test_suite_name` of a result is what `quarantine_test` calls `test_suites`.
@@ -164,7 +164,7 @@ Tests quarantined on an app are excluded from the test runs of the builds the qu
      - `branches` (optional): Quarantine the test only on these branches; `*` is a wildcard
      - `targets` (optional): Quarantine the test only in these Workflows or Pipelines; `*` is a wildcard
 
-   Lists sent with another type, such as a JSON-encoded string, are rejected rather than ignored, as are empty items in `branches` and `targets`, an empty `test_case_name` and an empty `test_suites`.
+   An empty `test_case_name` or `test_suites` is rejected.
 
 4. `update_quarantined_test`
    - Change the comment or scope of a quarantined test. Only what you pass changes: `branches` replaces the branches but keeps the targets and the comment. An empty `comment`, `branches` or `targets` is ignored; use `clear_comment`, `all_branches` or `all_targets` to clear them.

@@ -70,6 +70,14 @@ func TestQuarantineTest_Body(t *testing.T) {
 			args:     map[string]any{"test_suites": []any{"", "LoginTests"}},
 			wantBody: `{"test_case_name":"testScore","test_suite_name":["","LoginTests"]}`,
 		},
+		"test suites as a JSON-encoded array": {
+			args:    map[string]any{"test_suites": `["AppTests"]`},
+			wantErr: "test_suites is a string: pass a JSON array of strings",
+		},
+		"test suites with a number": {
+			args:    map[string]any{"test_suites": []any{"AppTests", 1}},
+			wantErr: "test_suites must be an array of strings",
+		},
 		"empty test case name": {
 			args:    map[string]any{"test_case_name": " "},
 			wantErr: "test_case_name is empty",

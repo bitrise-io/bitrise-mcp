@@ -13,7 +13,6 @@ var UpdateQuarantinedTest = bitrise.Tool{
 	APIGroups: []string{"apps", "ci-tests"},
 	Definition: mcp.NewTool("update_quarantined_test",
 		mcp.WithDescription("Change the comment or scope of a test quarantined on an app. Only what you pass changes: branches replaces the branches but keeps the targets and the comment, and an empty comment or list is ignored. "+
-			"all_branches and all_targets remove the branch or target limit, so the quarantine applies to every branch or every Workflow and Pipeline; clear_comment removes the comment. "+
 			"Requires permission to run builds on the app and a plan that includes test quarantine."),
 		mcp.WithString("app_slug",
 			mcp.Description("Identifier of the Bitrise app"),
