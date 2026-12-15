@@ -17,6 +17,8 @@ func TestQuarantineTest_Body(t *testing.T) {
 	required := map[string]any{"test_case_name": "testScore", "test_suites": []any{"AppTests", "BullsEyeTests"}}
 	cases := map[string]struct {
 		args     map[string]any
+		status   int
+		response string
 		wantBody string
 		wantErr  string
 	}{
@@ -48,9 +50,47 @@ func TestQuarantineTest_Body(t *testing.T) {
 			args:     map[string]any{"branches": []any{"main"}},
 			wantBody: `{"test_case_name":"testScore","test_suite_name":["AppTests","BullsEyeTests"],"filters":{"branches":["main"],"targets":null}}`,
 		},
+		"targets only": {
+			args:     map[string]any{"targets": []any{"primary"}},
+			wantBody: `{"test_case_name":"testScore","test_suite_name":["AppTests","BullsEyeTests"],"filters":{"branches":null,"targets":["primary"]}}`,
+		},
+		"null branches are omitted": {
+			args:     map[string]any{"branches": nil},
+			wantBody: `{"test_case_name":"testScore","test_suite_name":["AppTests","BullsEyeTests"]}`,
+		},
 		"no test suites": {
 			args:    map[string]any{"test_suites": []any{}},
 			wantErr: "a test case without test suites cannot be quarantined",
+		},
+		"null test suites": {
+			args:    map[string]any{"test_suites": nil},
+			wantErr: "a test case without test suites cannot be quarantined",
+		},
+		"empty test suite name": {
+			args:    map[string]any{"test_suites": []any{"AppTests", ""}},
+			wantErr: "test_suites contains an empty value",
+		},
+		"empty test case name": {
+			args:    map[string]any{"test_case_name": " "},
+			wantErr: "test_case_name is empty",
+		},
+		"branches as a string": {
+			args:    map[string]any{"branches": "main"},
+			wantErr: "branches must be an array of strings",
+		},
+		"branches as a JSON-encoded array": {
+			args:    map[string]any{"branches": `["main"]`},
+			wantErr: "branches must be an array of strings",
+		},
+		"empty branch name": {
+			args:    map[string]any{"branches": []any{""}},
+			wantErr: "branches contains an empty value",
+		},
+		"already quarantined": {
+			status:   http.StatusConflict,
+			response: `{"error_msg":"already quarantined","quarantined_test":{"id":"qt-existing"}}`,
+			wantBody: `{"test_case_name":"testScore","test_suite_name":["AppTests","BullsEyeTests"]}`,
+			wantErr:  "qt-existing",
 		},
 	}
 
@@ -62,8 +102,12 @@ func TestQuarantineTest_Body(t *testing.T) {
 				assert.Equal(t, "/apps/app-1/quarantined-tests", r.URL.Path)
 				b, _ := io.ReadAll(r.Body)
 				gotBody = string(b)
-				w.WriteHeader(http.StatusCreated)
-				_, _ = w.Write([]byte(`{"id":"qt-1"}`))
+				status, response := http.StatusCreated, `{"id":"qt-1"}`
+				if tc.status != 0 {
+					status, response = tc.status, tc.response
+				}
+				w.WriteHeader(status)
+				_, _ = w.Write([]byte(response))
 			}))
 			defer srv.Close()
 
@@ -88,10 +132,11 @@ func TestQuarantineTest_Body(t *testing.T) {
 			if tc.wantErr != "" {
 				assert.True(t, res.IsError)
 				assert.Contains(t, res.Content[0].(mcp.TextContent).Text, tc.wantErr)
-				assert.Empty(t, gotBody, "no request should be sent")
-				return
-			}
-			if !assert.False(t, res.IsError, "tool returned an error: %v", res.Content) {
+				if tc.wantBody == "" {
+					assert.Empty(t, gotBody, "no request should be sent")
+					return
+				}
+			} else if !assert.False(t, res.IsError, "tool returned an error: %v", res.Content) {
 				return
 			}
 			var got, want any

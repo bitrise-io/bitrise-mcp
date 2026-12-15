@@ -74,12 +74,14 @@ var UpdateQuarantinedTest = bitrise.Tool{
 		}
 		filters := map[string]any{}
 		for _, f := range []struct{ list, all string }{{"branches", "all_branches"}, {"targets", "all_targets"}} {
-			list := request.GetStringSlice(f.list, nil)
+			list, listPassed, err := stringListArg(request, f.list)
+			if err != nil {
+				return mcp.NewToolResultError(err.Error()), nil
+			}
 			all := request.GetBool(f.all, false)
-			_, listPassed := request.GetArguments()[f.list]
 			switch {
 			case listPassed && len(list) == 0:
-				return mcp.NewToolResultError(fmt.Sprintf("an empty %s list changes nothing; pass %s to remove the limit", f.list, f.all)), nil
+				return mcp.NewToolResultError(fmt.Sprintf("%s is empty: omit it to keep the current %s, or pass %s to remove the limit", f.list, f.list, f.all)), nil
 			case len(list) > 0 && all:
 				return mcp.NewToolResultError(fmt.Sprintf("%s and %s cannot be combined", f.list, f.all)), nil
 			case len(list) > 0:

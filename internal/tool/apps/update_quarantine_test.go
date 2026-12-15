@@ -43,9 +43,29 @@ func TestUpdateQuarantinedTest_Body(t *testing.T) {
 			args:     map[string]any{"all_branches": true, "all_targets": true},
 			wantBody: `{"filters":{"branches":null,"targets":null}}`,
 		},
+		"targets only": {
+			args:     map[string]any{"targets": []any{"primary"}},
+			wantBody: `{"filters":{"targets":["primary"]}}`,
+		},
+		"all targets only": {
+			args:     map[string]any{"all_targets": true},
+			wantBody: `{"filters":{"targets":null}}`,
+		},
+		"null branches are omitted": {
+			args:     map[string]any{"comment": "x", "branches": nil},
+			wantBody: `{"comment":"x"}`,
+		},
 		"empty branches list is rejected": {
 			args:    map[string]any{"comment": "x", "branches": []any{}},
-			wantErr: "an empty branches list changes nothing; pass all_branches",
+			wantErr: "branches is empty: omit it to keep the current branches, or pass all_branches",
+		},
+		"branches as a string": {
+			args:    map[string]any{"branches": "main"},
+			wantErr: "branches must be an array of strings",
+		},
+		"empty target name": {
+			args:    map[string]any{"targets": []any{"primary", " "}},
+			wantErr: "targets contains an empty value",
 		},
 		"branches with all_branches": {
 			args:    map[string]any{"branches": []any{"main"}, "all_branches": true},

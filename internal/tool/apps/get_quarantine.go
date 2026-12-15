@@ -12,7 +12,7 @@ import (
 var GetQuarantinedTest = bitrise.Tool{
 	APIGroups: []string{"apps", "ci-tests", "read-only"},
 	Definition: mcp.NewTool("get_quarantined_test",
-		mcp.WithDescription("Get a test quarantined on an app: the test case it matches, the branches and Workflows or Pipelines it is limited to (empty lists mean every branch and every Workflow and Pipeline), the comment, and who quarantined it, when and from where."),
+		mcp.WithDescription("Get a test quarantined on an app: the test case it matches, the branches and Workflows or Pipelines it is limited to (empty or null lists mean every branch and every Workflow and Pipeline), the comment, and who quarantined it, when and from where. Its test_suite_name is what quarantine_test calls test_suites."),
 		mcp.WithString("app_slug",
 			mcp.Description("Identifier of the Bitrise app"),
 			mcp.Required(),

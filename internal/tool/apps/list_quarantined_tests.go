@@ -12,7 +12,7 @@ import (
 var ListQuarantinedTests = bitrise.Tool{
 	APIGroups: []string{"apps", "ci-tests", "read-only"},
 	Definition: mcp.NewTool("list_quarantined_tests",
-		mcp.WithDescription("List the tests quarantined on an app, oldest first. Quarantined tests are excluded from the test runs of the builds the quarantine applies to, so a flaky test does not fail them. Each quarantined test lists the branches and Workflows or Pipelines it is limited to; empty lists mean every branch and every Workflow and Pipeline."),
+		mcp.WithDescription("List the tests quarantined on an app, oldest first. Quarantined tests are excluded from the test runs of the builds the quarantine applies to, so a flaky test does not fail them. Each quarantined test lists the branches and Workflows or Pipelines it is limited to; empty or null lists mean every branch and every Workflow and Pipeline. Its test_suite_name is what quarantine_test calls test_suites."),
 		mcp.WithString("app_slug",
 			mcp.Description("Identifier of the Bitrise app"),
 			mcp.Required(),

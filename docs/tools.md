@@ -141,18 +141,18 @@ Every tool carries the MCP behavioral annotations (`readOnlyHint`, `destructiveH
 Tests quarantined on an app are excluded from the test runs of the builds the quarantine applies to, so a flaky test does not fail them. These tools are in the `apps` and `ci-tests` toolsets. Changing quarantined tests requires permission to run builds on the app and a plan that includes test quarantine.
 
 1. `list_quarantined_tests`
-   - List the tests quarantined on an app, oldest first, with the branches and Workflows or Pipelines each is limited to
+   - List the tests quarantined on an app, oldest first, with the branches and Workflows or Pipelines each is limited to (empty or null lists mean every branch and every Workflow and Pipeline). The `test_suite_name` of a result is what `quarantine_test` calls `test_suites`.
    - Arguments:
      - `app_slug`: Identifier of the Bitrise app
 
 2. `get_quarantined_test`
-   - Get a quarantined test: the test case it matches, its scope (empty lists mean every branch and every Workflow and Pipeline), the comment, and who quarantined it, when and from where
+   - Get a quarantined test: the test case it matches, its scope (empty or null lists mean every branch and every Workflow and Pipeline), the comment, and who quarantined it, when and from where
    - Arguments:
      - `app_slug`: Identifier of the Bitrise app
      - `quarantined_test_id`: ID of the quarantined test
 
 3. `quarantine_test`
-   - Quarantine a test. A quarantine matches a test case by its exact test suites, name and class name, or by its identifier when the test report gives one; take these from `list_build_test_cases`. It applies to every branch and every Workflow and Pipeline unless `branches` or `targets` narrow it. If the test is already quarantined, the error contains the existing quarantine.
+   - Quarantine a test. A quarantine matches a test case by its exact test suites, name and class name, or by its identifier when the test report gives one; take these from `list_build_test_cases` for a build the test ran in, and pass that build as `build_slug`. `insights_list_flaky_tests` does not give these values. It applies to every branch and every Workflow and Pipeline unless `branches` or `targets` narrow it. If the test is already quarantined, the error contains the existing quarantine.
    - Arguments:
      - `app_slug`: Identifier of the Bitrise app
      - `test_case_name`: Name of the test case
@@ -164,8 +164,10 @@ Tests quarantined on an app are excluded from the test runs of the builds the qu
      - `branches` (optional): Quarantine the test only on these branches; `*` is a wildcard
      - `targets` (optional): Quarantine the test only in these Workflows or Pipelines; `*` is a wildcard
 
+   Lists sent with another type, such as a JSON-encoded string, or with an empty item are rejected rather than ignored, as are an empty `test_case_name` and `test_suites`.
+
 4. `update_quarantined_test`
-   - Change the comment or scope of a quarantined test. Only what you pass changes: `branches` replaces the branches but keeps the targets and the comment. An empty `branches` or `targets` list is rejected; use `all_branches` or `all_targets` to remove a limit.
+   - Change the comment or scope of a quarantined test. Only what you pass changes: `branches` replaces the branches but keeps the targets and the comment. An empty `branches` or `targets` list is rejected: omit it to keep the current list, or use `all_branches` or `all_targets` to remove the limit.
    - Arguments:
      - `app_slug`: Identifier of the Bitrise app
      - `quarantined_test_id`: ID of the quarantined test

@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"net/http"
+	"strings"
 
 	"github.com/bitrise-io/bitrise-mcp/v2/internal/bitrise"
 	"github.com/mark3labs/mcp-go/mcp"
@@ -14,7 +15,8 @@ var QuarantineTest = bitrise.Tool{
 	Definition: mcp.NewTool("quarantine_test",
 		mcp.WithDescription("Quarantine a test of an app, so it is excluded from the test runs of the app's builds and a flaky test does not fail them. "+
 			"A quarantine matches a test case by its exact test suites, name and class name, or by its identifier when the test report gives one. "+
-			"Take the values from list_build_test_cases for a build the test ran in: its name, class_name, test_suites (not suite_path, which can differ) and test_case_identifier. "+
+			"Take the values from list_build_test_cases for a build the test ran in: its name, class_name, test_suites (not suite_path, which can differ) and test_case_identifier, and pass that build as build_slug. "+
+			"insights_list_flaky_tests does not give these values: find the test case in a recent build with list_build_test_cases. "+
 			"The quarantine applies to every branch and every Workflow and Pipeline unless branches or targets narrow it. "+
 			"If the test is already quarantined, the call fails and the error contains the existing quarantine; change its scope with update_quarantined_test instead. "+
 			"Requires permission to run builds on the app and a plan that includes test quarantine."),
@@ -66,7 +68,10 @@ var QuarantineTest = bitrise.Tool{
 		if err != nil {
 			return mcp.NewToolResultError(err.Error()), nil
 		}
-		suites, err := request.RequireStringSlice("test_suites")
+		if strings.TrimSpace(name) == "" {
+			return mcp.NewToolResultError("test_case_name is empty"), nil
+		}
+		suites, _, err := stringListArg(request, "test_suites")
 		if err != nil {
 			return mcp.NewToolResultError(err.Error()), nil
 		}
@@ -83,8 +88,14 @@ var QuarantineTest = bitrise.Tool{
 				body[key] = v
 			}
 		}
-		branches := request.GetStringSlice("branches", nil)
-		targets := request.GetStringSlice("targets", nil)
+		branches, _, err := stringListArg(request, "branches")
+		if err != nil {
+			return mcp.NewToolResultError(err.Error()), nil
+		}
+		targets, _, err := stringListArg(request, "targets")
+		if err != nil {
+			return mcp.NewToolResultError(err.Error()), nil
+		}
 		if len(branches) > 0 || len(targets) > 0 {
 			body["filters"] = map[string]any{"branches": branches, "targets": targets}
 		}
@@ -100,4 +111,38 @@ var QuarantineTest = bitrise.Tool{
 		}
 		return mcp.NewToolResultText(res), nil
 	},
+}
+
+// stringListArg reads an optional array of strings. A missing or null value is
+// not passed. A value of another type, such as an array sent as a JSON string,
+// or one with an empty item is an error rather than ignored, because dropping
+// a branch or target list would widen the quarantine.
+func stringListArg(request mcp.CallToolRequest, key string) (list []string, passed bool, err error) {
+	v, ok := request.GetArguments()[key]
+	if !ok || v == nil {
+		return nil, false, nil
+	}
+	var items []any
+	switch v := v.(type) {
+	case []any:
+		items = v
+	case []string:
+		for _, s := range v {
+			items = append(items, s)
+		}
+	default:
+		return nil, true, fmt.Errorf("%s must be an array of strings", key)
+	}
+	list = make([]string, 0, len(items))
+	for _, item := range items {
+		s, ok := item.(string)
+		if !ok {
+			return nil, true, fmt.Errorf("%s must be an array of strings", key)
+		}
+		if strings.TrimSpace(s) == "" {
+			return nil, true, fmt.Errorf("%s contains an empty value", key)
+		}
+		list = append(list, s)
+	}
+	return list, true, nil
 }
